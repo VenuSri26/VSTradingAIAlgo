@@ -22,7 +22,13 @@ try {
     assert.ok(html.includes("No qualified strategy") && html.includes("Export table CSV"));
     assert.ok(html.includes("Export filtered sessions JSON"));
     assert.ok(html.includes(report.leaderboard[0].observations[0].session_date));
-    if (report.risk) assert.ok(html.includes("Paired baseline") && html.includes("Fixed capital"));
+    if (report.risk) {
+      assert.ok(html.includes("Fixed capital"));
+      if (report.leaderboard.every(r => r.paired.trades === 0)) {
+        assert.ok(html.includes("No trades filled") && html.includes("Excluded by baseline only"));
+        assert.ok(!html.includes("Profit factor"));
+      } else assert.ok(html.includes("Paired baseline"));
+    }
     console.log("Rendered research report with", report.sessions, "sessions");
   }
 } finally {
