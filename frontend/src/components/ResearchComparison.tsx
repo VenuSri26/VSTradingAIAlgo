@@ -2,10 +2,11 @@ import { useState } from "react";
 import { PageCard, StatTile } from "./PageCard";
 
 const columns = ["sessions", "trades", "wins", "losses", "net", "drawdown", "expectancy", "profit_factor", "double_cost_net"] as const;
-type Observation = {cost_pct?: number; prior_min_units?: number; strike?: number; buy?: number; debit_reserve?: number; reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
+type Observation = {rsi?: number; prior_rsi?: number; cost_pct?: number; prior_min_units?: number; strike?: number; buy?: number; debit_reserve?: number; reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string; volatility?: string}; net_inr?: number};
 type Scores = Partial<Record<typeof columns[number] | "filtered" | "risk_rejected" | "net_r" | "budget_breaches", number | null>>;
 type Row = { control?: string;  paired?: Scores; baseline?: Scores; observations?: Observation[]; strategy: string; unresolved: string[]; common: Partial<Record<typeof columns[number], number | null>> };
 type Report = {
+  study?: "band_2025";
   filters?: {period: string; max_cost_pct: number; minimum_volume_multiple: number; prior_bars: number};
   risk?: {capital: number; risk_pct: number; weekly?: boolean; debit_cap?: boolean}; purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
   quality?: {option_bars: number; missing_option_bars: number; zero_volume_bars: number; contracts: number}[];
@@ -15,13 +16,19 @@ const format = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 export function parseReport(text: string): Report {
   const data = JSON.parse(text);
+  const band = data?.study === "band_2025";
+  if (band && (!data.risk?.weekly || !data.risk.debit_cap || data.risk.risk_pct !== 5 ||
+      !Array.isArray(data.leaderboard) || !data.leaderboard.every((row: Row) =>
+        /^nifty_band_reentry_(base|regime|volatility|rsi|combined)$/.test(row.strategy) &&
+        row.control === "nifty_band_reentry_base") ||
+      !data.leaderboard.some((r: Row) => r.strategy === "nifty_band_reentry_combined"))) throw new Error("Invalid band study");
   if (data?.purpose !== "RESEARCH_ONLY" || data.decision !== "NO_TRADE" ||
       data.qualification !== "NO QUALIFIED STRATEGY" || !Number.isInteger(data.sessions) || data.sessions < 0
       || !Array.isArray(data.excluded) || data.excluded.length > data.sessions || !data.excluded.every((d: unknown) => typeof d === "string")
       || !Array.isArray(data.leaderboard) || !data.leaderboard.length
       || new Set(data.leaderboard.map((r: Row) => r.strategy)).size !== data.leaderboard.length
-      || (data.risk && !data.leaderboard.some((r: Row) => r.strategy === "nifty_opening_range"))
-      || !data.leaderboard.every((row: Row) => /^nifty_(opening_range[a-z_]*|ema_cross|failed_breakout|premium_breakout|channel|pullback|band_reentry)(_filtered)?$/.test(row?.strategy)
+      || (data.risk && !data.leaderboard.some((r: Row) => r.strategy === (band ? "nifty_band_reentry_base" : "nifty_opening_range")))
+      || !data.leaderboard.every((row: Row) => (band || /^nifty_(opening_range[a-z_]*|ema_cross|failed_breakout|premium_breakout|channel|pullback|band_reentry)(_filtered)?$/.test(row?.strategy))
         && typeof row.strategy === "string" && Array.isArray(row.unresolved)
         && row.common?.sessions === data.sessions - data.excluded.length
         && columns.every(k => row.common[k] == null || Number.isFinite(row.common[k])))) {
@@ -44,9 +51,9 @@ export function parseReport(text: string): Report {
         !row.observations.every((r: Observation) => typeof r.session_date === "string" &&
           /^\d{4}-\d{2}-\d{2}$/.test(r.session_date) && typeof r.status === "string" &&
           (r.reason == null || typeof r.reason === "string") &&
-          [r.cost_pct, r.prior_min_units, r.planned_risk, r.quantity, r.realized_r, r.strike, r.buy, r.debit_reserve].every(v => v == null || Number.isFinite(v)) &&
+          [r.rsi, r.prior_rsi, r.cost_pct, r.prior_min_units, r.planned_risk, r.quantity, r.realized_r, r.strike, r.buy, r.debit_reserve].every(v => v == null || Number.isFinite(v)) &&
           (r.side == null || typeof r.side === "string") &&
-          (r.regime == null || typeof r.regime.trend === "string") &&
+          (r.regime == null || (typeof r.regime.trend === "string" && (r.regime.volatility == null || typeof r.regime.volatility === "string"))) &&
           (r.net_inr == null || Number.isFinite(r.net_inr))))) throw new Error("Invalid session");
   }
   if (data.quality !== undefined && (!Array.isArray(data.quality) ||
@@ -68,7 +75,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
   const [end, setEnd] = useState("");
   const rows = report?.leaderboard.filter(row => !filter || row.strategy === filter) ?? [];
   const allSessions = rows.flatMap(row => (row.observations ?? [])
-    .map(r => ({...r, strategy: row.strategy, excluded: report!.risk ? row.unresolved.includes(r.session_date) ||
+    .map(r => ({...r, strategy: row.strategy, excluded: report!.risk && !report!.study ? row.unresolved.includes(r.session_date) ||
       report!.leaderboard.some(b => (report!.filters ? b.control === row.control :
         b.strategy === "nifty_opening_range") && b.unresolved.includes(r.session_date))
       : report!.excluded.includes(r.session_date)})));
@@ -80,7 +87,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     [row.strategy, ...columns.map(k => scores(row)[k]), row.unresolved.length, report?.risk?.capital,
       report?.risk?.risk_pct, row.baseline?.net, row.paired?.net_r, row.paired?.budget_breaches, row.paired?.risk_rejected, row.paired?.filtered])]
     .map(parts => parts.join(",")).join("\n");
-  const selected = rows.find(row => row.strategy === (report?.filters ? "nifty_opening_range_filtered" : "nifty_opening_range")) ?? rows[0];
+  const selected = rows.find(row => row.strategy === (report?.study ? "nifty_band_reentry_combined" : report?.filters ? "nifty_opening_range_filtered" : "nifty_opening_range")) ?? rows[0];
   const stats = selected && scores(selected);
   return <>
     {stats && <div className="stat-grid" aria-label="Backtest summary">
@@ -113,6 +120,9 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     {error && <p role="alert">{error}</p>}
     {report && <>
       <p>Research only · {report.sessions} sessions · No qualified strategy</p>
+      {report.study && <p>September–December 2025 · Bollinger reentry · 75 units per lot.
+        All rows retain the cost and volume checks. Combined requires a sideways or weak trend,
+        a 14-period RSI reversal from ≤40 for calls or ≥60 for puts, and normal realized volatility.</p>}
       {report.filters && <p>Filtered entries · {report.filters.period === "jan-may" ? "January–May" : report.filters.period === "jan-mar" ? "January–March" : "April–May"} 2026 ·
         Estimated round-trip cost ≤ {report.filters.max_cost_pct}% of premium · Each of the last {report.filters.prior_bars} closed bars traded at least {report.filters.minimum_volume_multiple}× the order quantity. Volume is a liquidity proxy.</p>}
       {report.risk?.weekly && <p>Weekly NIFTY options · Historical simulation only · Nearest affordable strike from ATM outwards · Daily capital reset</p>}
@@ -123,13 +133,13 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
         Inspect sessions for cost and volume exclusions.</p>}
       {noFills ? <section aria-label="Backtest diagnostics">
         <strong role="status">No trades filled on the paired dates.</strong>
-        <p>Risk skips mean even one lot did not fit the sizing rules. Filtered entries failed the cost or volume check. Unresolved dates lack the contract or market data needed to verify a fill. No signal means the entry rule did not trigger.</p>
+        <p>Risk skips mean even one lot did not fit the sizing rules. Filtered entries failed one or more strategy or execution checks. Unresolved dates lack the contract or market data needed to verify a fill. No signal means the entry rule did not trigger.</p>
         <div className="table-scroll"><table className="data-table">
-          <thead><tr><th>Preset</th><th>Paired dates</th><th>Risk skips</th>{report.filters && <th>Filtered out</th>}<th>No signal</th><th>No fill</th><th>Unresolved for preset</th><th>Excluded by comparison only</th></tr></thead>
+          <thead><tr><th>Preset</th><th>Paired dates</th><th>Risk skips</th>{(report.filters || report.study) && <th>Filtered out</th>}<th>No signal</th><th>No fill</th><th>Unresolved for preset</th><th>Excluded by comparison only</th></tr></thead>
           <tbody>{rows.map(row => {
             const paired = allSessions.filter(s => s.strategy === row.strategy && !s.excluded);
             return <tr key={row.strategy}><td>{label(row.strategy)}</td><td>{row.paired?.sessions}</td>
-              <td>{row.paired?.risk_rejected}</td>{report.filters && <td>{row.paired?.filtered}</td>}
+              <td>{row.paired?.risk_rejected}</td>{(report.filters || report.study) && <td>{row.paired?.filtered}</td>}
               <td>{row.observations ? paired.filter(s => s.status === "NO_SIGNAL").length : "—"}</td>
               <td>{row.observations ? paired.filter(s => s.status === "NO_FILL").length : "—"}</td>
               <td>{row.unresolved.length}</td><td>{report.sessions - row.unresolved.length - row.paired!.sessions!}</td></tr>;
@@ -138,12 +148,12 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
       </section> : <>
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Preset</th><th>Sessions</th><th>Trades</th><th>Wins</th><th>Losses</th><th>Net ₹</th><th>Drawdown ₹</th>
-          <th>Average ₹</th><th>Profit factor</th><th>Double costs ₹</th><th>Unresolved dates overall</th>{report.risk && <><th>Paired baseline ₹</th><th>Total R</th><th>Risk skips</th>{report.filters && <th>Filtered out</th>}<th>Budget breaches</th></>}</tr></thead>
+          <th>Average ₹</th><th>Profit factor</th><th>Double costs ₹</th><th>Unresolved dates overall</th>{report.risk && <><th>Paired baseline ₹</th><th>Total R</th><th>Risk skips</th>{(report.filters || report.study) && <th>Filtered out</th>}<th>Budget breaches</th></>}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.strategy}>
           <td>{label(row.strategy)}</td>
           {columns.map(k => <td key={k}>{scores(row)[k] == null || (!scores(row).trades && !["sessions","trades","wins","losses"].includes(k)) ? "—" : format.format(scores(row)[k]!)}</td>)}
           <td>{row.unresolved.length}</td>{report.risk && <><td>{row.baseline?.net ?? "—"}</td>
-            <td>{row.paired?.net_r ?? "—"}</td><td>{row.paired?.risk_rejected}</td>{report.filters && <td>{row.paired?.filtered}</td>}<td>{row.paired?.budget_breaches}</td></>}
+            <td>{row.paired?.net_r ?? "—"}</td><td>{row.paired?.risk_rejected}</td>{(report.filters || report.study) && <td>{row.paired?.filtered}</td>}<td>{row.paired?.budget_breaches}</td></>}
         </tr>)}</tbody>
       </table></div>
       </>}
@@ -157,10 +167,10 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
         </div>
         {start && end && start > end ? <p role="alert">End date precedes start date.</p> : <>
           <div className="table-scroll"><table className="data-table">
-            <thead><tr><th>Date</th><th>Preset</th><th>Status</th>{report.filters && <><th>Cost %</th><th>Min prior units</th></>}<th>Included</th><th>Units</th>{report.risk?.weekly && <><th>Strike</th><th>Buy ₹</th><th>Debit + fee reserve ₹</th></>}<th>Planned loss ₹</th><th>R</th><th>Side</th><th>Trend</th><th>Net ₹</th></tr></thead>
+            <thead><tr><th>Date</th><th>Preset</th><th>Status</th>{report.filters && <><th>Cost %</th><th>Min prior units</th></>}<th>Included</th><th>Units</th>{report.risk?.weekly && <><th>Strike</th><th>Buy ₹</th><th>Debit + fee reserve ₹</th></>}<th>Planned loss ₹</th><th>R</th><th>Side</th><th>Trend</th>{report.study && <><th>Prior RSI</th><th>RSI</th><th>Volatility</th></>}<th>Net ₹</th></tr></thead>
             <tbody>{sessions.map(r => <tr key={r.strategy + r.session_date}>
               <td>{r.session_date}</td><td>{r.strategy.replace(/_/g, " ")}</td><td>{r.reason ?? r.status}</td>{report.filters && <><td>{r.cost_pct ?? "—"}</td><td>{r.prior_min_units ?? "—"}</td></>}
-              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.quantity ?? "—"}</td>{report.risk?.weekly && <><td>{r.strike ?? "—"}</td><td>{r.buy ?? "—"}</td><td>{r.debit_reserve ?? "—"}</td></>}<td>{r.planned_risk ?? "—"}</td><td>{r.realized_r ?? "—"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>
+              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.quantity ?? "—"}</td>{report.risk?.weekly && <><td>{r.strike ?? "—"}</td><td>{r.buy ?? "—"}</td><td>{r.debit_reserve ?? "—"}</td></>}<td>{r.planned_risk ?? "—"}</td><td>{r.realized_r ?? "—"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>{report.study && <><td>{r.prior_rsi ?? "—"}</td><td>{r.rsi ?? "—"}</td><td>{r.regime?.volatility ?? "—"}</td></>}
               <td>{r.net_inr == null ? "—" : format.format(r.net_inr)}</td>
             </tr>)}</tbody>
           </table></div>

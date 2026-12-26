@@ -8,6 +8,8 @@ See [fixed-budget backtests and historical data sources](RISK_REPLAY.md) for the
 
 [Cost and liquidity study, January–May 2026](FILTER_STUDY.md)
 
+[Bollinger holdout, September–December 2025](BAND_HOLDOUT.md)
+
 ## Quick start
 
 ```bash

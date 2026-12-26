@@ -22,13 +22,13 @@ EARLY = (("01-01", "01-06"), ("01-07", "01-13"), ("01-14", "01-20"),
 LOT, TICK = 65, .05
 
 
-def candles(raw, expiry=None):
+def candles(raw, expiry=None, *, lot=LOT):
     keys = ["option_type", "strike"] if expiry else []
     if raw.timestamp.dt.tz is None or not raw.symbol.eq("NIFTY").all():
         raise ValueError("Require timestamped NIFTY data")
     if expiry and (not raw.expiry.astype(str).eq(expiry).all()
                    or not raw.option_type.isin(["CE", "PE"]).all()
-                   or (raw.volume % LOT != 0).any()):
+                   or (raw.volume % lot != 0).any()):
         raise ValueError("Unexpected expiry, option side or volume units")
     df = raw.copy()
     df["timestamp"] = df.timestamp.dt.tz_convert(IST)
@@ -46,10 +46,10 @@ def candles(raw, expiry=None):
     return bars[bars.minutes == 3].drop(columns="minutes").reset_index().set_index("bar").sort_index()
 
 
-def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, filtered=False):
+def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, filtered=False, *, lot=LOT):
     if signal is None:
         return dict(status="NO_SIGNAL")
-    entry = pd.Timestamp(signal["confirmed_at"])
+    entry = pd.Timestamp(signal["confirmed_at"]).tz_convert(IST)
     cutoff = _exit_cutoff(entry)
     if entry >= cutoff:
         return dict(status="NO_FILL")
@@ -60,29 +60,29 @@ def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, fil
     for step in range(21):
         strike = atm + (50 if side == "CE" else -50) * step
         option = chain.get((side, strike))
-        if option is None or prior not in option.index or option.at[prior, "volume"] < LOT * 4:
+        if option is None or prior not in option.index or option.at[prior, "volume"] < lot * 4:
             incomplete = True
             continue
         premium = float(option.at[prior, "close"])
-        order = plan(premium, TICK, LOT, capital, risk, weekly=True, debit_cap=debit_cap)
+        order = plan(premium, TICK, lot, capital, risk, weekly=True, debit_cap=debit_cap)
         if not order:
             continue
         # Freeze the strike and upper size before observing the next open.
         row.update(strike=strike, reference_premium=premium, otm_steps=step)
-        lots = min(order["lots"], int(option.at[prior, "volume"]) // (LOT * 4))
+        lots = min(order["lots"], int(option.at[prior, "volume"]) // (lot * 4))
         if filtered:
             # An order can be vetoed at the next opening print, never rerouted.
             if entry not in option.index:
                 return dict(row, reason="ENTRY_BAR_MISSING")
             raw = float(option.at[entry, "open"])
-            actual = plan(raw, TICK, LOT, capital, risk, weekly=True, debit_cap=True, max_lots=lots)
+            actual = plan(raw, TICK, lot, capital, risk, weekly=True, debit_cap=True, max_lots=lots)
             if not actual:
                 return dict(row, status="RISK_REJECTED")
             checks = screen(option, entry, raw, TICK, actual["quantity"])
             row.update(checks)
             if "status" in checks:
                 return row
-        return execute(row, option, entry, cutoff, name, capital, risk, TICK, LOT,
+        return execute(row, option, entry, cutoff, name, capital, risk, TICK, lot,
                        debit_cap=debit_cap, weekly_lots=lots)
     if incomplete:
         return dict(row, reason="NO_ELIGIBLE_OBSERVED_STRIKE")

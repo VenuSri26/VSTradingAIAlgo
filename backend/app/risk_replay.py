@@ -178,17 +178,20 @@ def compare_risk(datasets, capital, risk_pct=2):
     return leaderboard(results, dates, capital, risk_pct)
 
 
-def leaderboard(results, dates, capital, risk_pct):
+def leaderboard(results, dates, capital, risk_pct, *, shared_control=None):
     missing = {name: {r["session_date"] for r in rows if r["status"] == "DATA_UNAVAILABLE"}
                for name, rows in results.items()}
     excluded = set.union(*missing.values())
     board = []
     for name, rows in results.items():
         rows.sort(key=lambda r: r["session_date"])
-        control = name.removesuffix("_filtered")
-        if control + "_filtered" not in results:
-            control = STRATEGIES[0]
-        matched = missing[name] | missing[control] | missing.get(control + "_filtered", set())
+        if shared_control is not None:
+            control, matched = shared_control, excluded
+        else:
+            control = name.removesuffix("_filtered")
+            if control + "_filtered" not in results:
+                control = STRATEGIES[0]
+            matched = missing[name] | missing[control] | missing.get(control + "_filtered", set())
         def subset(series, omit):
             return summarize([r for r in series if r["session_date"] not in omit], capital)
         board.append(dict(strategy=name, observations=rows, unresolved=sorted(missing[name]),
