@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PageCard } from "./PageCard";
+import { PageCard, StatTile } from "./PageCard";
 
 const columns = ["sessions", "trades", "wins", "losses", "net", "drawdown", "expectancy", "profit_factor", "double_cost_net"] as const;
 type Observation = {strike?: number; buy?: number; debit_reserve?: number; reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
@@ -72,7 +72,19 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     [row.strategy, ...columns.map(k => scores(row)[k]), row.unresolved.length, report?.risk?.capital,
       report?.risk?.risk_pct, row.baseline?.net, row.paired?.net_r, row.paired?.budget_breaches, row.paired?.risk_rejected])]
     .map(parts => parts.join(",")).join("\n");
-  return <PageCard title="Options backtest comparison" accent="#38bdf8">
+  const selected = rows.find(row => row.strategy === "nifty_opening_range") ?? rows[0];
+  const stats = selected && scores(selected);
+  return <>
+    {stats && <div className="stat-grid" aria-label="Backtest summary">
+      <StatTile label="Research only · preset" value={label(selected.strategy)}
+        hint={String(stats.sessions ?? "—") + " comparison dates"} />
+      <StatTile label="Trades" value={stats.trades ?? "—"} />
+      <StatTile label="Win rate" value={stats.trades && stats.wins != null
+        ? format.format(100 * stats.wins / stats.trades) + "%" : "—"} />
+      <StatTile label="Net P&L after costs" value={stats.trades && stats.net != null
+        ? stats.net.toLocaleString("en-IN", {style:"currency", currency:"INR"}) : "—"} />
+    </div>}
+    <PageCard title="Options backtest comparison" accent="#38bdf8">
     <div className="strategy-input-controls">
       <label>Open a local competition report
         <input type="file" accept=".json" onChange={async event => {
@@ -95,7 +107,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
       <p>Research only · {report.sessions} sessions · No qualified strategy</p>
       {report.risk?.weekly && <p>Weekly NIFTY options · Historical simulation only · Nearest affordable strike from ATM outwards · Daily capital reset</p>}
       {report.risk && <p>Fixed capital ₹{format.format(report.risk.capital)} · {report.risk.risk_pct}% planned risk.
-        Budget per trade <strong>₹{format.format(report.risk.capital * report.risk.risk_pct / 100)}</strong>.
+        Budget per trade <strong>₹{format.format(report.risk.capital * report.risk.risk_pct / 100)}</strong>.{" "}
         {report.risk.debit_cap === true ? "Full premium plus estimated fees must fit this limit." : "A queued exit can exceed this amount."}</p>}
       {noFills ? <section aria-label="Backtest diagnostics">
         <strong role="status">No trades filled on the paired dates.</strong>
@@ -148,5 +160,5 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
       {report.models && <p>Index target prediction · {report.models.walk_forward_n} walk-forward observations · Brier score, lower is better · Prior {report.models.brier.prior ?? "—"} · Logistic {report.models.brier.logistic ?? "—"} · Uncalibrated</p>}
       <a style={{display: "inline-block", marginTop: "1rem"}} className="action-button" download="backtest.csv" href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}>Export table CSV</a>
     </>}
-  </PageCard>;
+  </PageCard></>;
 }

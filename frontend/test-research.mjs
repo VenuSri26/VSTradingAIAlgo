@@ -33,6 +33,13 @@ try {
         assert.ok(!html.includes("Profit factor"));
       } else assert.ok(html.includes("Paired baseline"));
     }
+    const selected = report.leaderboard.find(row => row.strategy === "nifty_opening_range");
+    const metrics = report.risk ? selected.paired : selected.common;
+    assert.ok(html.includes('aria-label="Backtest summary"'));
+    if (metrics.trades && metrics.wins != null) {
+      assert.ok(html.includes(new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(100*metrics.wins/metrics.trades)+"%"));
+      assert.ok(html.includes(metrics.net.toLocaleString("en-IN", {style:"currency",currency:"INR"})));
+    }
     console.log("Rendered research report with", report.sessions, "sessions");
   }
 } finally {
