@@ -99,7 +99,7 @@ Strategy Lab offers four presets for complete three-minute Nifty index sessions.
 | Opening range with two-close confirmation | Two consecutive closes beyond the same boundary. An inside close or a change of side resets the sequence. |
 | Opening range with retest | After a breakout, a later candle touches the same boundary, stays short of the opposite boundary, and closes outside in the breakout direction. A close inside the range resets the setup. |
 
-All three use the next candle open for entry, the opposite range boundary as the stop, and a target at twice the distance from the confirming close to the stop. The option comparison reused all 47 archived October through December 10 sessions. It used one lot, the same expiry, fees, tick-rounded adverse slippage, the 15:20 IST cutoff, and the queued close with a 25% exit volume cap across presets.
+All four use the next candle open for entry, the opposite range boundary as the stop, and a target at twice the distance from the confirming close to the stop. The option comparison reused all 47 archived October through December 10 sessions. It used one lot, the same expiry, fees, tick-rounded adverse slippage, the 15:20 IST cutoff, and the queued close with a 25% exit volume cap across presets.
 
 | Period | Preset | Filled trades | Wins | Unresolved entries or exits | Net on covered trades |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -139,3 +139,5 @@ The paired comparison includes sessions with a rule-based skip and counts those 
 In the ten-session December 11–24 index replay, the retest rule returned +195.10 points on nine trades and drew down 237.60 points. The baseline returned +138.75 points on ten trades and drew down 355.00 points. The retest had five winners versus six for the baseline. These are retrospective samples, and the options comparisons favor the baseline in October and November. The retest remains research-only.
 
 The V7.9 checkout replays the saved files offline. Pass the absolute path to the candle archive from the original checkout if the archive is stored there. To reproduce the retest report, run the replay command above with **nifty_opening_range_retest** as the strategy.
+
+[Retest fill and P&L audit](RETEST_FILL_AUDIT.md)
