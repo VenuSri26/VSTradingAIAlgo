@@ -6,6 +6,8 @@ See [fixed-budget backtests and historical data sources](RISK_REPLAY.md) for the
 
 [Weekly NIFTY historical simulation and 5% debit cap](WEEKLY_REPLAY.md)
 
+[Cost and liquidity study, January–May 2026](FILTER_STUDY.md)
+
 ## Quick start
 
 ```bash

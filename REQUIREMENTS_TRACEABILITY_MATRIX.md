@@ -807,3 +807,4 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | Requirement | Implementation | Verification | Status |
 |---|---|---|---|
 | Weekly front expiry, lower premiums, fixed 5% debit limit on INR 10,000 and 100,000 | weekly_replay.py / risk_replay.py / WEEKLY_REPLAY.md | test_weekly_replay.py and both local reports | TESTED |
+| Channel breakout, EMA pullback, band reentry, cost and volume vetoes and paired controls | weekly_filters.py / weekly_replay.py / risk_replay.py / FILTER_STUDY.md | test_weekly_filters.py and six local reports | TESTED |

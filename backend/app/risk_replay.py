@@ -153,7 +153,8 @@ def execute(row, option, entry, cutoff, name, capital, risk_pct, tick, lot, *, w
 def summarize(rows, capital):
     result = metrics(rows)
     fills = [r for r in rows if r["status"] == "REPLAYED"]
-    result.update(risk_rejected=sum(r["status"] == "RISK_REJECTED" for r in rows),
+    result.update(filtered=sum(r["status"] == "FILTERED" for r in rows),
+                  risk_rejected=sum(r["status"] == "RISK_REJECTED" for r in rows),
                   budget_breaches=sum(r["budget_breach"] for r in fills),
                   net_r=round(sum(r["realized_r"] for r in fills), 3) if fills else None,
                   drawdown_pct_initial=round(100 * result["drawdown"] / capital, 3))
@@ -184,13 +185,16 @@ def leaderboard(results, dates, capital, risk_pct):
     board = []
     for name, rows in results.items():
         rows.sort(key=lambda r: r["session_date"])
-        matched = missing[name] | missing[STRATEGIES[0]]
+        control = name.removesuffix("_filtered")
+        if control + "_filtered" not in results:
+            control = STRATEGIES[0]
+        matched = missing[name] | missing[control] | missing.get(control + "_filtered", set())
         def subset(series, omit):
             return summarize([r for r in series if r["session_date"] not in omit], capital)
         board.append(dict(strategy=name, observations=rows, unresolved=sorted(missing[name]),
                           reasons=dict(Counter(r["reason"] for r in rows if "reason" in r)),
                           common=subset(rows, excluded), covered=subset(rows, missing[name]),
-                          paired=subset(rows, matched), baseline=subset(results[STRATEGIES[0]], matched),
+                          paired=subset(rows, matched), baseline=subset(results[control], matched), control=control,
                           period_net=None if missing[name] else subset(rows, set())["net"]))
     return dict(purpose="RESEARCH_ONLY", decision="NO_TRADE", qualification="NO QUALIFIED STRATEGY",
                 sessions=len(dates), excluded=sorted(excluded), leaderboard=board,

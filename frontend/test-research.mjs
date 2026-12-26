@@ -29,17 +29,18 @@ try {
         if (report.risk.debit_cap) assert.ok(html.includes("Full premium plus estimated fees"));
       }
       if (report.leaderboard.every(r => r.paired.trades === 0)) {
-        assert.ok(html.includes("No trades filled") && html.includes("Excluded by baseline only"));
+        assert.ok(html.includes("No trades filled") && html.includes("Excluded by comparison only"));
         assert.ok(!html.includes("Profit factor"));
       } else assert.ok(html.includes("Paired baseline"));
     }
-    const selected = report.leaderboard.find(row => row.strategy === "nifty_opening_range");
+    const selected = report.leaderboard.find(row => row.strategy === (report.filters ? "nifty_opening_range_filtered" : "nifty_opening_range"));
     const metrics = report.risk ? selected.paired : selected.common;
     assert.ok(html.includes('aria-label="Backtest summary"'));
     if (metrics.trades && metrics.wins != null) {
       assert.ok(html.includes(new Intl.NumberFormat("en-IN", {maximumFractionDigits:2}).format(100*metrics.wins/metrics.trades)+"%"));
       assert.ok(html.includes(metrics.net.toLocaleString("en-IN", {style:"currency",currency:"INR"})));
     }
+    if (report.filters) assert.ok(html.includes("Filtered out") && html.includes("Min prior units"));
     console.log("Rendered research report with", report.sessions, "sessions");
   }
 } finally {

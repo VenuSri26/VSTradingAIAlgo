@@ -15,11 +15,15 @@ Branch codex/quant-evidence-v79 from fb1ee8c. Audit and controls 364993b. Offlin
 |9 Champion/challenger|NOT_STARTED|No qualified strategy.|
 |10 Paper operations|TESTED|Mock lifecycle passes. Forward evidence outstanding.|
 |11 Dashboard|TESTED|Local report rendering passes. Browser flows outstanding.|
-|12 Regression|VERIFIED|326 backend tests pass and frontend builds.|
+|12 Regression|VERIFIED|331 backend tests pass and frontend builds.|
 |13 Security|IN_PROGRESS|SECURITY_AUDIT.md lists remaining work.|
 |14 Deployment and rollback documentation|VERIFIED|QUANT_REPORT.md includes isolated deployment and rollback instructions.|
 |15 Live disabled|VERIFIED|Configuration, route and adapter hard blocks.|
 |16 External requirements|VERIFIED|Data, infrastructure, validation and forward paper dependencies listed below.|
+
+## Cost and liquidity study
+
+FILTER_STUDY.md covers three new signals and two controls. 331 backend tests passed with a Starlette warning. Frontend build and six new report renders passed. No live or paper activation. Independent later validation and measured spreads remain pending.
 
 ## Weekly research update
 
@@ -45,6 +49,9 @@ A	PROJECT_STATUS.md
 A	QUANT_REPORT.md
 A	RISK_REPLAY.md
 A	WEEKLY_REPLAY.md
+A	FILTER_STUDY.md
+A	backend/app/weekly_filters.py
+A	backend/tests/test_weekly_filters.py
 A	backend/app/weekly_replay.py
 A	backend/tests/test_weekly_replay.py
 A	backend/app/risk_replay.py
