@@ -318,12 +318,18 @@ def open_paper_trade(setup_id: int, quantity: int, entry_price: float, slippage_
         ).fetchone()
         if not eligible or conn.execute("SELECT kill_switch FROM risk_state WHERE id=1").fetchone()[0]:
             raise ValueError("Setup unavailable or kill switch active")
+        day = _today()
+        if conn.execute("SELECT 1 FROM paper_trades WHERE status='OPEN'").fetchone():
+            raise ValueError("A paper trade is already open")
+        entries = conn.execute("SELECT COUNT(*) FROM paper_trades WHERE trading_day=?", (day,)).fetchone()[0]
+        if entries >= min(3, settings.max_trades_per_day):
+            raise ValueError("Maximum trades per day reached")
         cur = conn.execute(
             """INSERT INTO paper_trades (setup_id, trading_day, option_type, strike, quantity,
                entry_price, entry_reference, entry_slippage, stop_loss, target_1, target_2,
                opened_at, status)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')""",
-            (setup_id, _today(), setup["option_type"], setup["strike"], quantity, effective_entry,
+            (setup_id, day, setup["option_type"], setup["strike"], quantity, effective_entry,
              entry_price, round(effective_entry - entry_price, 2), setup["stop_loss"],
              setup["target_1"], setup["target_2"], datetime.now(timezone.utc).isoformat()),
         )

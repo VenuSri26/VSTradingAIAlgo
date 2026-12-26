@@ -15,7 +15,7 @@ Branch codex/quant-evidence-v79 from fb1ee8c. Audit and controls 364993b. Offlin
 |9 Champion/challenger|NOT_STARTED|No qualified strategy.|
 |10 Paper operations|TESTED|Mock lifecycle passes. Forward evidence outstanding.|
 |11 Dashboard|TESTED|Local report rendering passes. Browser flows outstanding.|
-|12 Regression|VERIFIED|314 backend tests pass and frontend builds.|
+|12 Regression|VERIFIED|316 backend tests pass and frontend builds.|
 |13 Security|IN_PROGRESS|SECURITY_AUDIT.md lists remaining work.|
 |14 Deployment and rollback documentation|VERIFIED|QUANT_REPORT.md includes isolated deployment and rollback instructions.|
 |15 Live disabled|VERIFIED|Configuration, route and adapter hard blocks.|
@@ -23,9 +23,9 @@ Branch codex/quant-evidence-v79 from fb1ee8c. Audit and controls 364993b. Offlin
 
 ## Verification and next actions
 
-Baseline 300 passed, one lifecycle failure. After patch 307 passed, then 311, then 314 passed with zero failures. A test fixture import was corrected before the 311 run. Frontend parser and rendering checks pass on synthetic and actual reports after disabling unnecessary dependency discovery during test shutdown. Production bundle built locally. Remaining warning concerns Starlette TestClient. No sign-in, paid service, production change or broker order. Incremental API, model, data and hosting charges INR 0.
+Baseline 300 passed, one lifecycle failure. After patch 307 passed, then 311, then 314 and finally 316 passed with zero failures. A test fixture import was corrected before the 311 run. Frontend parser and rendering checks pass on synthetic and actual reports after disabling unnecessary dependency discovery during test shutdown. Production bundle built locally. Remaining warning concerns Starlette TestClient. No sign-in, paid service, production change or broker order. Incremental API, model, data and hosting charges INR 0.
 
-Next implement uniform fee-inclusive sizing across historical and paper entries and exercise simultaneous attempts. Obtain authorized multi-strike quotes with dated lot metadata before evaluating independent strategies. Pending work includes feed recovery, S02–S20, HMM comparison, independent ML, monitoring, optimization, agent evidence, dashboard coverage, Telegram, dependency review and isolated Linux restore. Calendar coverage, missing fills, unobserved spreads and historical selection bias block qualification. Estimated remaining effort is several engineering milestones plus at least 60 market sessions after protocol freeze. Data acquisition and independent review dates are unknown. No production readiness claim.
+Paper sizing now includes modeled round-trip fees and exit slippage. Two concurrent approvals produced one open paper position. Next reconcile the two fee schedules and predefine an option-premium risk budget for the index-triggered historical strategy without using future fills. Obtain authorized multi-strike quotes with dated lot metadata before evaluating independent strategies. Pending work includes feed recovery, S02–S20, HMM comparison, independent ML, monitoring, optimization, agent evidence, dashboard coverage, Telegram, dependency review and isolated Linux restore. Calendar coverage, missing fills, unobserved spreads and historical selection bias block qualification. Estimated remaining effort is several engineering milestones plus at least 60 market sessions after protocol freeze. Data acquisition and independent review dates are unknown. No production readiness claim.
 
 ## Changed files since baseline
 

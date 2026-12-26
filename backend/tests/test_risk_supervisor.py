@@ -45,3 +45,37 @@ def test_portfolio_summary_and_timeline(tmp_path, monkeypatch):
     timeline = store.get_trade_timeline(trade_id)
     assert timeline["trade"]["id"] == trade_id
     assert timeline["events"][0]["action"] == "HOLD"
+
+
+def test_stop_fees_and_exit_slippage_can_veto_one_lot(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "cost.db"))
+    monkeypatch.setattr(settings, "paper_capital", 35750.0)
+    monkeypatch.setattr(settings, "max_risk_per_trade_pct", 2.0)
+    monkeypatch.setattr(settings, "paper_slippage_rupees", 0.5)
+    monkeypatch.setattr(settings, "nifty_lot_size", 65)
+    setup = {"status": "APPROVED", "stop_loss": 90, "target_1": 140}
+    decision = evaluate_paper_entry(setup, 100, 65)
+    assert decision.risk_rupees > 715
+    assert not decision.approved and decision.max_quantity == 0
+
+
+def test_concurrent_approvals_allow_only_one_open_trade(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "race.db"))
+    ids = [store.create_trade_setup(f"race-{i}", _payload()) for i in range(2)]
+    for key in ids:
+        store.review_trade_setup(key, "APPROVED", "test")
+    ready = Barrier(2)
+
+    def attempt(key):
+        ready.wait(timeout=5)
+        try:
+            store.open_paper_trade(key, 65, 100, 0.5)
+            return True
+        except ValueError as exc:
+            assert "already open" in str(exc)
+            return False
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sum(pool.map(attempt, ids)) == 1

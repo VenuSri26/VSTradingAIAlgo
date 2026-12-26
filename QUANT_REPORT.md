@@ -34,7 +34,7 @@ Gross profit and loss in the JSON group positive and negative after-cost trades.
 
 ## Risk and security
 
-Configuration, submit route and Zerodha execution adapter reject live orders. Paper risk sizing limits each entry to the remaining daily budget and 1–2% configured capital risk, with a three-entry ceiling, at most 3% daily loss budget, 2R planned minimum after entry slippage and a ledger kill-switch check. A gap or fees can exceed planned risk. Fees are outside the sizing budget. Manual entry freshness and concurrent risk enforcement still need independent verification. This one-lot research replay does not enforce capital sizing. Do not promote its results. See SECURITY_AUDIT.md.
+Configuration, submit route and Zerodha execution adapter reject live orders. Paper risk sizing limits each entry to the remaining daily budget and 1–2% configured capital risk, with a three-entry ceiling, at most 3% daily loss budget, 2R planned minimum after entry slippage and a ledger kill-switch check. A gap or fees can exceed planned risk. Paper sizing reserves modeled round-trip fees and stop exit slippage on whole lots. The 2R threshold remains a price-distance check before fees. A simultaneous two-setup test allowed only one open position. Ledger insertion also rechecks the daily count. Manual entry freshness and atomic loss accounting still need independent verification. This one-lot research replay does not enforce capital sizing. Do not promote its results. See SECURITY_AUDIT.md.
 
 ## User guide and isolated deployment
 
@@ -58,4 +58,4 @@ Stop only this preview and discard no user files. Preserve the research DB and r
 
 ## Benchmark
 
-Windows mock pytest baseline 300 passed, 1 failed in 8.18 seconds. After changes 314 passed, 0 failed in 8.17 seconds (9.03 seconds wall). One Starlette warning remains. These single runs do not establish a speed improvement. Frontend 57 modules, JS 298.58 kB (81.32 kB gzip). Server rendering tested the synthetic fixture and real report. Interactive browser and Linux load testing remain pending. See PROJECT_STATUS.md for outstanding work.
+Windows mock pytest baseline 300 passed, 1 failed in 8.18 seconds. After changes 316 passed, 0 failed in 7.89 seconds (8.80 seconds wall). One Starlette warning remains. These single runs do not establish a speed improvement. Frontend 57 modules, JS 298.58 kB (81.32 kB gzip). Server rendering tested the synthetic fixture and real report. Interactive browser and Linux load testing remain pending. See PROJECT_STATUS.md for outstanding work.

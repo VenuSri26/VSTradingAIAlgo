@@ -507,7 +507,7 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | 17.15 | No trading on invalid prices | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
 | 17.16 | No trading when liquidity is insufficient | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
 | 17.17 | No trading when risk validation fails | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
-| 17.18 | No duplicate orders | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
+| 17.18 | No duplicate orders | config.py / risk_supervisor.py / store.py | test_risk_supervisor.py concurrent approvals, paper only | IN_PROGRESS |
 | 17.19 | No unauthorized strategy activation | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
 | 17.20 | No automatic live model promotion | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
 | 17.21 | Capital protection engine | config.py / risk_supervisor.py / store.py | test_quant_safety.py / test_risk_supervisor.py | IN_PROGRESS |
