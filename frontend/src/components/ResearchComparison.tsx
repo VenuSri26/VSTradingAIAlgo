@@ -2,10 +2,11 @@ import { useState } from "react";
 import { PageCard } from "./PageCard";
 
 const columns = ["sessions", "trades", "wins", "losses", "net", "drawdown", "expectancy", "profit_factor", "double_cost_net"] as const;
-type Observation = {session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
-type Row = { observations?: Observation[]; strategy: string; unresolved: string[]; common: Partial<Record<typeof columns[number], number | null>> };
+type Observation = {reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
+type Scores = Partial<Record<typeof columns[number] | "risk_rejected" | "net_r" | "budget_breaches", number | null>>;
+type Row = { paired?: Scores; baseline?: Scores; observations?: Observation[]; strategy: string; unresolved: string[]; common: Partial<Record<typeof columns[number], number | null>> };
 type Report = {
-  purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
+  risk?: {capital: number; risk_pct: number}; purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
   quality?: {option_bars: number; missing_option_bars: number; zero_volume_bars: number; contracts: number}[];
   models?: {walk_forward_n: number; brier: {prior: number | null; logistic: number | null}};
 };
@@ -18,16 +19,25 @@ export function parseReport(text: string): Report {
       || !Array.isArray(data.excluded) || data.excluded.length > data.sessions || !data.excluded.every((d: unknown) => typeof d === "string")
       || !Array.isArray(data.leaderboard) || !data.leaderboard.length
       || new Set(data.leaderboard.map((r: Row) => r.strategy)).size !== data.leaderboard.length
-      || !data.leaderboard.every((row: Row) => /^nifty_opening_range[a-z_]*$/.test(row?.strategy)
+      || (data.risk && !data.leaderboard.some((r: Row) => r.strategy === "nifty_opening_range"))
+      || !data.leaderboard.every((row: Row) => /^nifty_(opening_range[a-z_]*|ema_cross|failed_breakout|premium_breakout)$/.test(row?.strategy)
         && typeof row.strategy === "string" && Array.isArray(row.unresolved)
         && row.common?.sessions === data.sessions - data.excluded.length
         && columns.every(k => row.common[k] == null || Number.isFinite(row.common[k])))) {
     throw new Error("Choose a Strategy Lab competition JSON report.");
   }
+  if (data.risk && (!Number.isFinite(data.risk.capital) || data.risk.capital <= 0 ||
+      !Number.isFinite(data.risk.risk_pct) || data.risk.risk_pct < 1 || data.risk.risk_pct > 2)) throw new Error("Invalid risk");
   for (const row of data.leaderboard) {
+    if (data.risk && (!row.paired || !row.baseline || !Number.isInteger(row.paired.sessions) ||
+        row.paired.sessions !== row.baseline.sessions ||
+        ![...columns, "net_r", "budget_breaches", "risk_rejected"].every(k =>
+          [row.paired[k], row.baseline[k]].every(v => v == null || Number.isFinite(v))))) throw new Error("Invalid pair");
     if (row.observations !== undefined && (!Array.isArray(row.observations) ||
         !row.observations.every((r: Observation) => typeof r.session_date === "string" &&
           /^\d{4}-\d{2}-\d{2}$/.test(r.session_date) && typeof r.status === "string" &&
+          (r.reason == null || typeof r.reason === "string") &&
+          [r.planned_risk, r.quantity, r.realized_r].every(v => v == null || Number.isFinite(v)) &&
           (r.side == null || typeof r.side === "string") &&
           (r.regime == null || typeof r.regime.trend === "string") &&
           (r.net_inr == null || Number.isFinite(r.net_inr))))) throw new Error("Invalid session");
@@ -52,9 +62,13 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
   const rows = report?.leaderboard.filter(row => !filter || row.strategy === filter) ?? [];
   const sessions = rows.flatMap(row => (row.observations ?? [])
     .filter(r => (!start || r.session_date >= start) && (!end || r.session_date <= end))
-    .map(r => ({...r, strategy: row.strategy, excluded: report!.excluded.includes(r.session_date)})));
-  const csv = [["strategy", ...columns, "unresolved"], ...rows.map(row =>
-    [row.strategy, ...columns.map(k => row.common[k]), row.unresolved.length])]
+    .map(r => ({...r, strategy: row.strategy, excluded: report!.risk ? row.unresolved.includes(r.session_date) ||
+      report!.leaderboard.find(b => b.strategy === "nifty_opening_range")!.unresolved.includes(r.session_date)
+      : report!.excluded.includes(r.session_date)})));
+  const scores = (row: Row) => report?.risk ? row.paired! : row.common;
+  const csv = [["strategy", ...columns, "unresolved", "capital", "risk_pct", "paired_baseline_net", "net_r", "budget_breaches", "risk_rejected"], ...rows.map(row =>
+    [row.strategy, ...columns.map(k => scores(row)[k]), row.unresolved.length, report?.risk?.capital,
+      report?.risk?.risk_pct, row.baseline?.net, row.paired?.net_r, row.paired?.budget_breaches, row.paired?.risk_rejected])]
     .map(parts => parts.join(",")).join("\n");
   return <PageCard title="Options backtest comparison" accent="#38bdf8">
     <div className="strategy-input-controls">
@@ -76,14 +90,18 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     </div>
     {error && <p role="alert">{error}</p>}
     {report && <>
-      <p>Research only · {report.sessions - report.excluded.length} of {report.sessions} comparable sessions · No qualified strategy</p>
+      <p>Research only · {report.sessions - report.excluded.length} of {report.sessions} sessions shared by all presets · No qualified strategy</p>
+      {report.risk && <p>Fixed capital ₹{format.format(report.risk.capital)} · {report.risk.risk_pct}% planned risk.
+        Each row compares the preset and baseline on their own shared dates. Compare within rows only.
+        R is net P&amp;L divided by planned loss per trade. A queued exit can exceed the budget.</p>}
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>Preset</th><th>Trades</th><th>Wins</th><th>Losses</th><th>Net ₹</th><th>Drawdown ₹</th>
-          <th>Average ₹</th><th>Profit factor</th><th>Double costs ₹</th><th>Unresolved dates overall</th></tr></thead>
+        <thead><tr><th>Preset</th><th>Sessions</th><th>Trades</th><th>Wins</th><th>Losses</th><th>Net ₹</th><th>Drawdown ₹</th>
+          <th>Average ₹</th><th>Profit factor</th><th>Double costs ₹</th><th>Unresolved dates overall</th>{report.risk && <><th>Paired baseline ₹</th><th>Total R</th><th>Risk skips</th><th>Budget breaches</th></>}</tr></thead>
         <tbody>{rows.map(row => <tr key={row.strategy}>
           <td>{row.strategy.replace("nifty_opening_range", "").replace(/_/g, " ").trim() || "Baseline"}</td>
-          {columns.slice(1).map(k => <td key={k}>{row.common[k] == null ? "—" : format.format(row.common[k]!)}</td>)}
-          <td>{row.unresolved.length}</td>
+          {columns.map(k => <td key={k}>{scores(row)[k] == null ? "—" : format.format(scores(row)[k]!)}</td>)}
+          <td>{row.unresolved.length}</td>{report.risk && <><td>{row.baseline?.net ?? "—"}</td>
+            <td>{row.paired?.net_r ?? "—"}</td><td>{row.paired?.risk_rejected}</td><td>{row.paired?.budget_breaches}</td></>}
         </tr>)}</tbody>
       </table></div>
       {report.quality && <p>Archive coverage · {report.quality.reduce((s,q) => s+q.contracts,0)} contract sessions · {report.quality.reduce((s,q) => s+q.option_bars,0)} bars · {report.quality.reduce((s,q) => s+q.missing_option_bars,0)} missing within saved contracts · {report.quality.reduce((s,q) => s+q.zero_volume_bars,0)} zero volume</p>}
@@ -95,10 +113,10 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
         </div>
         {start && end && start > end ? <p role="alert">End date precedes start date.</p> : <>
           <div className="table-scroll"><table className="data-table">
-            <thead><tr><th>Date</th><th>Preset</th><th>Status</th><th>Included</th><th>Side</th><th>Trend</th><th>Net ₹</th></tr></thead>
+            <thead><tr><th>Date</th><th>Preset</th><th>Sessions</th><th>Status</th><th>Included</th><th>Units</th><th>Planned loss ₹</th><th>R</th><th>Side</th><th>Trend</th><th>Net ₹</th></tr></thead>
             <tbody>{sessions.map(r => <tr key={r.strategy + r.session_date}>
-              <td>{r.session_date}</td><td>{r.strategy.replace(/_/g, " ")}</td><td>{r.status}</td>
-              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>
+              <td>{r.session_date}</td><td>{r.strategy.replace(/_/g, " ")}</td><td>{r.reason ?? r.status}</td>
+              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.quantity ?? "—"}</td><td>{r.planned_risk ?? "—"}</td><td>{r.realized_r ?? "—"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>
               <td>{r.net_inr == null ? "—" : format.format(r.net_inr)}</td>
             </tr>)}</tbody>
           </table></div>
@@ -106,7 +124,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
             encodeURIComponent(JSON.stringify({purpose: "RESEARCH_ONLY", sessions}))}>Export filtered sessions JSON</a>
         </>}
       </details>}
-      <details><summary>Excluded dates</summary>{report.excluded.join(", ") || "None"}</details>
+      <details><summary>Dates excluded from the all-preset comparison</summary>{report.excluded.join(", ") || "None"}</details>
       {report.models && <p>Index target prediction · {report.models.walk_forward_n} walk-forward observations · Brier score, lower is better · Prior {report.models.brier.prior ?? "—"} · Logistic {report.models.brier.logistic ?? "—"} · Uncalibrated</p>}
       <a className="action-button" download="backtest.csv" href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}>Export table CSV</a>
     </>}

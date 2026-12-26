@@ -9,13 +9,13 @@ Branch codex/quant-evidence-v79 from fb1ee8c. Audit and controls 364993b. Offlin
 |3 Integrations|IN_PROGRESS|Existing NumPy, SciPy, pandas, SQLite and React integrated. External model candidates not validated.|
 |4 Data limits documented|VERIFIED|QUANT_REPORT.md covers absent premium, liquidity, spread and selection bias.|
 |5 Realistic execution|IN_PROGRESS|Candle costs and exit queue tested. Measured spreads and latency unavailable.|
-|6 Competition|IN_PROGRESS|Four S01 presets on 22 shared dates. Risk normalization and independent strategies outstanding.|
+|6 Competition|IN_PROGRESS|Seven entry rules with fixed risk budgets. Missing multi-strike observations prevent overall ranking.|
 |7 Independent ML|BLOCKED|No untouched sample.|
 |8 AI risk isolation|IN_PROGRESS|Broker disabled. Manual and concurrent paper entry paths need further testing.|
 |9 Champion/challenger|NOT_STARTED|No qualified strategy.|
 |10 Paper operations|TESTED|Mock lifecycle passes. Forward evidence outstanding.|
 |11 Dashboard|TESTED|Local report rendering passes. Browser flows outstanding.|
-|12 Regression|VERIFIED|316 backend tests pass and frontend builds.|
+|12 Regression|VERIFIED|321 backend tests pass and frontend builds.|
 |13 Security|IN_PROGRESS|SECURITY_AUDIT.md lists remaining work.|
 |14 Deployment and rollback documentation|VERIFIED|QUANT_REPORT.md includes isolated deployment and rollback instructions.|
 |15 Live disabled|VERIFIED|Configuration, route and adapter hard blocks.|
@@ -25,7 +25,7 @@ Branch codex/quant-evidence-v79 from fb1ee8c. Audit and controls 364993b. Offlin
 
 Baseline 300 passed, one lifecycle failure. After patch 307 passed, then 311, then 314 and finally 316 passed with zero failures. A test fixture import was corrected before the 311 run. Frontend parser and rendering checks pass on synthetic and actual reports after disabling unnecessary dependency discovery during test shutdown. Production bundle built locally. Remaining warning concerns Starlette TestClient. No sign-in, paid service, production change or broker order. Incremental API, model, data and hosting charges INR 0.
 
-Paper sizing now includes modeled round-trip fees and exit slippage. Two concurrent approvals produced one open paper position. Next reconcile the two fee schedules and predefine an option-premium risk budget for the index-triggered historical strategy without using future fills. Obtain authorized multi-strike quotes with dated lot metadata before evaluating independent strategies. Pending work includes feed recovery, S02–S20, HMM comparison, independent ML, monitoring, optimization, agent evidence, dashboard coverage, Telegram, dependency review and isolated Linux restore. Calendar coverage, missing fills, unobserved spreads and historical selection bias block qualification. Estimated remaining effort is several engineering milestones plus at least 60 market sessions after protocol freeze. Data acquisition and independent review dates are unknown. No production readiness claim.
+Paper sizing now includes modeled round-trip fees and exit slippage. Two concurrent approvals produced one open paper position. Risk replay added fixed daily budgets, net premium barriers and paired comparisons. After correcting two synthetic test paths, 321 tests passed, 0 failed. Frontend build and synthetic, legacy and risk rendering passed. See RISK_REPLAY.md. Next verify dated multi-strike inputs and reconcile paper and historical fees. Obtain authorized multi-strike quotes with dated lot metadata before evaluating independent strategies. Pending work includes feed recovery, remaining S02–S20 rules, HMM comparison, independent ML, monitoring, optimization, agent evidence, dashboard coverage, Telegram, dependency review and isolated Linux restore. Calendar coverage, missing fills, unobserved spreads and historical selection bias block qualification. Estimated remaining effort is several engineering milestones plus at least 60 market sessions after protocol freeze. Data acquisition and independent review dates are unknown. No production readiness claim.
 
 ## Changed files since baseline
 
@@ -39,6 +39,9 @@ A	IMPLEMENTATION_ROADMAP.md
 A	PROJECT_AUDIT.md
 A	PROJECT_STATUS.md
 A	QUANT_REPORT.md
+A	RISK_REPLAY.md
+A	backend/app/risk_replay.py
+A	backend/tests/test_risk_replay.py
 A	REPOSITORY_EVALUATION.md
 A	REQUIREMENTS_TRACEABILITY_MATRIX.md
 A	SECURITY_AUDIT.md

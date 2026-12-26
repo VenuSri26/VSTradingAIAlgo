@@ -103,13 +103,22 @@ def main():
     parser.add_argument("archives", nargs="+", type=Path)
     parser.add_argument("--database", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--capital", type=float, help="Run fixed-capital premium risk replay in INR")
+    parser.add_argument("--risk-pct", type=float, default=None)
     args = parser.parse_args()
+    if args.risk_pct is not None and args.capital is None:
+        parser.error("--risk-pct requires --capital")
     if args.output.exists():
         parser.error("Choose a new report filename")
     with closing(sqlite3.connect(args.database)) as connection:
         loaded = [ingest(connection, path) for path in args.archives]
-    report = compare([data for data, _ in loaded])
-    report["models"] = benchmark([data for data, _ in loaded])
+    datasets = [data for data, _ in loaded]
+    if args.capital is not None:
+        from app.risk_replay import compare_risk
+        report = compare_risk(datasets, args.capital, 2 if args.risk_pct is None else args.risk_pct)
+    else:
+        report = compare(datasets)
+        report["models"] = benchmark(datasets)
     report["quality"] = [quality for _, quality in loaded]
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2, allow_nan=False)

@@ -22,6 +22,7 @@ try {
     assert.ok(html.includes("No qualified strategy") && html.includes("Export table CSV"));
     assert.ok(html.includes("Export filtered sessions JSON"));
     assert.ok(html.includes(report.leaderboard[0].observations[0].session_date));
+    if (report.risk) assert.ok(html.includes("Paired baseline") && html.includes("Fixed capital"));
     console.log("Rendered research report with", report.sessions, "sessions");
   }
 } finally {

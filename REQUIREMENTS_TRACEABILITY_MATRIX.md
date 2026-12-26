@@ -347,10 +347,10 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | 13.01 | Build an independent strategy competition framework. | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.02 | S01: Opening Range Breakout | competition.py / opening_range.py | test_research_competition.py | TESTED |
 | 13.03 | S02: VWAP Momentum | competition.py / opening_range.py | Pending | NOT_STARTED |
-| 13.04 | S03: EMA Trend Following | competition.py / opening_range.py | Pending | NOT_STARTED |
+| 13.04 | S03: EMA Trend Following | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | TESTED |
 | 13.05 | S04: Supertrend and ADX | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.06 | S05: Open Interest Breakout | competition.py / opening_range.py | Pending | NOT_STARTED |
-| 13.07 | S06: Option Premium Breakout | competition.py / opening_range.py | Pending | NOT_STARTED |
+| 13.07 | S06: Option Premium Breakout | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | IN_PROGRESS |
 | 13.08 | S07: Multi-Timeframe Momentum | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.09 | S08: Volatility Breakout | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.10 | S09: Liquidity Sweep | competition.py / opening_range.py | Pending | NOT_STARTED |
@@ -363,16 +363,16 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | 13.17 | S16: Relative Strength Strategy | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.18 | S17: Volume Breakout | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.19 | S18: Pullback Continuation | competition.py / opening_range.py | Pending | NOT_STARTED |
-| 13.20 | S19: False Breakout Reversal | competition.py / opening_range.py | Pending | NOT_STARTED |
+| 13.20 | S19: False Breakout Reversal | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | TESTED |
 | 13.21 | S20: Hybrid Quantitative Strategy | competition.py / opening_range.py | Pending | NOT_STARTED |
 | 13.22 | Each strategy must implement a common interface. | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.23 | Historical periods | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
-| 13.24 | Capital assumptions | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
+| 13.24 | Capital assumptions | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | IN_PROGRESS |
 | 13.25 | Market data | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.26 | Transaction costs | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.27 | Execution assumptions | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
-| 13.28 | Position limits | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
-| 13.29 | Risk constraints | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
+| 13.28 | Position limits | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | IN_PROGRESS |
+| 13.29 | Risk constraints | risk_replay.py / RISK_REPLAY.md | test_risk_replay.py | IN_PROGRESS |
 | 13.30 | Implement a Champion-Challenger system. | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.31 | The Champion is the strategy with the strongest independently validated risk-adjusted performance. | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
 | 13.32 | Challengers continue running in isolated paper trading mode. | competition.py / opening_range.py | test_research_competition.py | IN_PROGRESS |
