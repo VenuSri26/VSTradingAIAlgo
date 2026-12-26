@@ -1,11 +1,6 @@
 # VSTradingAI — Nifty50 AI Trading Dashboard
 
-Everything — backend, frontend, tests, deployment guide — ships in **one
-zip**. There is no separate/second file; `vstradingai.zip` is the complete,
-current deliverable each time it's regenerated.
-
-For AWS Lightsail deployment (transfer → install → run → test), see
-**[DEPLOYMENT.md](./DEPLOYMENT.md)**.
+For the isolated V7.9 paper research branch, start with [status](PROJECT_STATUS.md), [offline validation and local usage](QUANT_REPORT.md), [architecture](CURRENT_ARCHITECTURE.md) and [requirement coverage](REQUIREMENTS_TRACEABILITY_MATRIX.md). Live execution is disabled. The following legacy instructions predate these controls. Do not enable broker submission or deploy this research build.
 
 ## Quick start
 
