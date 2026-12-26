@@ -137,9 +137,19 @@ def _finalized_candle(data_source: Any, now: datetime) -> dict[str, Any]:
     }
 
 
+def _utc_now():
+    return datetime.now(timezone.utc)
+
+
+def _expired_cycle(started, candle, current):
+    return (current < started or _cutoff_reached(current)
+            or current >= datetime.fromisoformat(candle["end"]) + timedelta(minutes=3))
+
+
 def run_once(data_source: Any, now: datetime | None = None,
              trend_provider: Callable[..., dict] = trend) -> dict[str, Any]:
-    now = now or datetime.now(timezone.utc)
+    runtime_clock = now is None
+    now = now or _utc_now()
     with _lock:
         _state.iterations += 1
         _state.last_checked_at = now.astimezone(timezone.utc).isoformat()
@@ -173,6 +183,11 @@ def run_once(data_source: Any, now: datetime | None = None,
         if store.has_paper_automation_cycle(cycle_key):
             return _finish("WAITING", "CANDLE_ALREADY_PROCESSED")
         snapshot = data_source.get_option_chain(atm_range=settings.paper_auto_trader_atm_range)
+        if runtime_clock:
+            received = _utc_now()
+            if _expired_cycle(now, candle, received):
+                return _finish("BLOCKED", "STALE_DECISION_CYCLE")
+            now = received
         # The former manual preview depended on somebody opening the dashboard
         # to populate OI/PCR history. v7.8 records the sample itself, allowing
         # the autonomous loop to build directional evidence without UI traffic.
@@ -227,6 +242,12 @@ def run_once(data_source: Any, now: datetime | None = None,
         return _finish("BLOCKED", "; ".join(risk.reasons), setup_id=setup_id,
                        details={"risk": risk.to_dict()}, cycle_key=cycle_key)
     try:
+        if runtime_clock:
+            current = _utc_now()
+            if (_expired_cycle(now, candle, current)
+                    or analyse_live_market(snapshot, max_age_sec=settings.paper_auto_trader_max_age_sec,
+                                           as_of=current)["blockers"]):
+                return _finish("BLOCKED", "STALE_DECISION_CYCLE", setup_id=setup_id)
         trade_id = store.open_paper_trade(
             setup_id, risk.requested_quantity, entry_price, settings.paper_slippage_rupees
         )

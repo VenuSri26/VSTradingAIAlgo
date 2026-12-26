@@ -1,0 +1,29 @@
+import { createServer } from "vite";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const server = await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true, hmr:false}, appType:"custom"});
+try {
+  const {parseReport, ResearchComparison} = await server.ssrLoadModule("/src/components/ResearchComparison.tsx");
+  const synthetic = {
+    purpose:"RESEARCH_ONLY", qualification:"NO QUALIFIED STRATEGY", decision:"NO_TRADE",
+    sessions:1, excluded:[], leaderboard:[{strategy:"nifty_opening_range", unresolved:[],
+      common:{sessions:1, trades:0}, observations:[{session_date:"2026-12-01", status:"NO_SIGNAL"}]}]
+  };
+  const parse = data => parseReport(JSON.stringify(data));
+  assert.throws(() => parse({...synthetic, decision:"BUY_CE"}));
+  assert.throws(() => parse({...synthetic, sessions:2}));
+  assert.throws(() => parse({...synthetic, leaderboard:[{...synthetic.leaderboard[0], strategy:"=bad"}]}));
+  assert.throws(() => parse({...synthetic, quality:[{}]}));
+  for (const report of [parse(synthetic), ...process.argv.slice(2).map(path => parseReport(readFileSync(path,"utf8")))]) {
+    const html = renderToStaticMarkup(createElement(ResearchComparison, {initialReport:report}));
+    assert.ok(html.includes("No qualified strategy") && html.includes("Export table CSV"));
+    assert.ok(html.includes("Export filtered sessions JSON"));
+    assert.ok(html.includes(report.leaderboard[0].observations[0].session_date));
+    console.log("Rendered research report with", report.sessions, "sessions");
+  }
+} finally {
+  await server.close();
+}

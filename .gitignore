@@ -39,3 +39,5 @@ request_token
 # Generated market-data runtime files
 backend/data/tick_bridge.jsonl
 backend/data/market_data_state.json
+backend/data/competition-*.json
+backend/data/*holdout-input.json

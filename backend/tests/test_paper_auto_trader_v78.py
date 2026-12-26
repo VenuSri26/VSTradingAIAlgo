@@ -158,3 +158,19 @@ def test_corrupt_admin_calendar_fails_closed(tmp_path, monkeypatch):
 
     assert result["action"] == "BLOCKED"
     assert "MARKET_CALENDAR_UNAVAILABLE" in result["reason"]
+
+
+def test_network_delay_rechecks_clock(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "latency.db"))
+    _configure(monkeypatch)
+    source = Source()
+    source.timestamp = "2026-09-28T04:30:02+00:00"
+    for minute, expected in ((33, "BLOCKED"), (30, "PAPER_TRADE_OPENED")):
+        times = iter(datetime(2026, 9, 28, 4, m, s, tzinfo=timezone.utc)
+                     for m, s in [(30, 0), (30, 2), (minute, 3)])
+        monkeypatch.setattr("app.paper_auto_trader._utc_now", lambda: next(times))
+        result = run_once(source, trend_provider=lambda **_: {"trend": "BULLISH_STRENGTHENING"})
+        assert result["action"] == expected, result
+        if minute == 33:
+            assert result["reason"] == "STALE_DECISION_CYCLE"
+            assert store.get_open_paper_trade() is None

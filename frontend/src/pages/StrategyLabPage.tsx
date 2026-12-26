@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PageCard, StatTile } from "../components/PageCard";
+import { ResearchComparison } from "../components/ResearchComparison";
 import { api } from "../services/api";
 import type { IndexStrategyPreset, StrategyLabResult } from "../types/operations";
 
@@ -66,6 +67,7 @@ export function StrategyLabPage() {
   return <div className="page-stack">
     {error ? <div className="error-box">{error}</div> : null}
     <div className="stat-grid"><StatTile label="Status" value={result?.promotion_status ?? "RESEARCH ONLY"} /><StatTile label="Trades" value={summary?.total ?? "—"} /><StatTile label="Win rate" value={summary?.win_rate == null ? "—" : `${summary.win_rate}%`} /><StatTile label={inPoints ? "Net index points" : "Net P&L"} value={amount(summary?.net_pnl)} /></div>
+    <ResearchComparison />
     <PageCard title="Strategy Validation Input" accent="#38bdf8">
       <div className="strategy-input-controls">
         <label>Strategy
