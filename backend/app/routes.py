@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Header, Depends
 from fastapi.responses import Response
 from app.config import settings, validate
+from app.opening_range import OpeningRangePreset
 from app.pipeline import run_pipeline
 from app.observability import run_observed_pipeline, metrics_snapshot, list_alerts
 from app.schemas import LiveDecisionResponseSchema, from_dataclass
@@ -502,8 +503,13 @@ def paper_portfolio(trading_day: str | None = None):
 
 
 @router.get("/api/paper/journal")
-def paper_journal(trading_day: str | None = None, limit: int = 200):
-    from app.paper_journal import journal_rows
+def paper_journal(
+    trading_day: str | None = None, limit: int = 200,
+    source: Literal["recorded", "backtest"] | None = None,
+):
+    from app.paper_journal import journal_rows, recent_journal_rows
+    if source is not None:
+        return {"rows": recent_journal_rows(limit, source=source, trading_day=trading_day), "source": source}
     return {"trades": journal_rows(trading_day=trading_day, limit=limit), "execution_mode": "PAPER_ONLY"}
 
 
@@ -677,7 +683,8 @@ def strategy_lab_sample():
 class StrategyLabRequest(BaseModel):
     name: str = Field(default="Unnamed Strategy", max_length=120)
     candles: list[dict]
-    signals: list[dict]
+    signals: list[dict] = Field(default_factory=list)
+    strategy: Literal["provided_signals"] | OpeningRangePreset = "provided_signals"
     config: dict = Field(default_factory=dict)
     walk_forward: dict = Field(default_factory=dict)
     advanced_validation: dict = Field(default_factory=dict)

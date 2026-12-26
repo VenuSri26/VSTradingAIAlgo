@@ -1,3 +1,4 @@
+import type { PaperJournalRow } from "../types/operations";
 import type { LiveDecisionResponse } from "../types/decision";
 import type { AgentRegistry, DecisionReplay, DeploymentSnapshot, LogEntry, OperationalAlert, OperationsSystem, PaperAnalytics, PaperPortfolioSummary, PaperTrade, ReplayListItem, RiskStatus, StrategyLabResult, SystemMetrics, TradeSetup, TradeTimeline, VersionInfo, ZerodhaHealth, ReleaseCertificate, DecisionExplanation, InstitutionalFlowSummary, InstitutionalFlowTrend, InstitutionalFlowPoint, DecisionIntelligence, AICommandCenter, ProductionCandidateStatus, ResilienceStatus, OpenPaperManagement, PaperAutomationStatus, PaperMonitorStatus, PaperDailySummary, PaperLoopReadiness, TradingReportStatus, SetupConfiguration } from "../types/operations";
 
@@ -35,6 +36,8 @@ export const api = {
   reviewSetup: (id: number, status: "APPROVED"|"REJECTED"|"EXPIRED"|"CANCELLED", note: string, token: string) =>
     requestJSON<TradeSetup>(`/api/setups/${id}/review`, { method: "POST", headers: adminHeaders(token), body: JSON.stringify({status, note}) }),
   getPaperTrades: () => requestJSON<{trades: PaperTrade[]}>("/api/paper/trades?limit=20"),
+  getPaperJournal: (source: "recorded" | "backtest" = "recorded") =>
+    requestJSON<{rows: PaperJournalRow[]}>("/api/paper/journal?source=" + source),
   getPaperAutomationStatus: () => requestJSON<PaperAutomationStatus>("/api/paper/automation/status"),
   getPaperMonitorStatus: () => requestJSON<PaperMonitorStatus>("/api/paper/monitor/status"),
   getPaperDailySummary: () => requestJSON<PaperDailySummary>("/api/paper/daily-summary"),

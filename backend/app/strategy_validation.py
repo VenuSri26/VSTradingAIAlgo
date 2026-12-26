@@ -52,7 +52,7 @@ class ReplayTrade:
     bars_held: int
 
 
-def _validate_candles(candles: pd.DataFrame) -> pd.DataFrame:
+def validate_candles(candles: pd.DataFrame) -> pd.DataFrame:
     required = {"open", "high", "low", "close"}
     missing = required.difference(candles.columns)
     if missing:
@@ -62,8 +62,11 @@ def _validate_candles(candles: pd.DataFrame) -> pd.DataFrame:
     df = candles.copy().sort_index()
     if not df.index.is_monotonic_increasing or df.index.has_duplicates:
         raise ValueError("Candle index must be unique and chronological")
-    if df[list(required)].isnull().any().any():
-        raise ValueError("Candles contain null OHLC values")
+    price_columns = ["open", "high", "low", "close"]
+    df[price_columns] = df[price_columns].apply(pd.to_numeric)
+    prices = df[price_columns]
+    if prices.isnull().any().any() or prices.isin([math.inf, -math.inf]).any().any():
+        raise ValueError("Candles require finite OHLC values")
     invalid = (df["high"] < df[["open", "close", "low"]].max(axis=1)) | (
         df["low"] > df[["open", "close", "high"]].min(axis=1)
     )
@@ -84,12 +87,14 @@ def replay_signals(
     entry candle onward. Same-bar ambiguity is resolved against the strategy.
     """
     cfg = config or ReplayConfig()
+    if not all(math.isfinite(value) for value in (cfg.initial_capital, cfg.slippage_points, cfg.cost_rate)):
+        raise ValueError("Replay capital, slippage and costs must be finite")
     if cfg.quantity <= 0 or cfg.initial_capital <= 0 or cfg.max_holding_bars <= 0:
         raise ValueError("Replay configuration values must be positive")
     if cfg.slippage_points < 0 or cfg.cost_rate < 0:
         raise ValueError("Slippage and cost rate cannot be negative")
 
-    df = _validate_candles(candles)
+    df = validate_candles(candles)
     index = pd.DatetimeIndex(pd.to_datetime(df.index))
     trades: list[ReplayTrade] = []
 
@@ -109,9 +114,10 @@ def replay_signals(
         if side == "SHORT" and not (sig.target < entry < sig.stop_loss):
             continue
 
-        exit_price = float(df.iloc[min(pos + cfg.max_holding_bars - 1, len(df) - 1)]["close"])
-        exit_reason = "TIME_EXIT"
         exit_pos = min(pos + cfg.max_holding_bars - 1, len(df) - 1)
+        exit_close = float(df.iloc[exit_pos]["close"])
+        exit_price = exit_close - cfg.slippage_points if side == "LONG" else exit_close + cfg.slippage_points
+        exit_reason = "TIME_EXIT"
 
         for j in range(pos, min(pos + cfg.max_holding_bars, len(df))):
             bar = df.iloc[j]
@@ -123,7 +129,11 @@ def replay_signals(
                 hit_target = float(bar["low"]) <= sig.target
 
             if hit_stop:  # pessimistic same-bar ordering
-                exit_price = sig.stop_loss - cfg.slippage_points if side == "LONG" else sig.stop_loss + cfg.slippage_points
+                opening_price = float(bar["open"])
+                if side == "LONG":
+                    exit_price = min(sig.stop_loss, opening_price) - cfg.slippage_points
+                else:
+                    exit_price = max(sig.stop_loss, opening_price) + cfg.slippage_points
                 exit_reason = "STOP_LOSS"
                 exit_pos = j
                 break

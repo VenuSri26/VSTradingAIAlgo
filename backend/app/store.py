@@ -534,6 +534,37 @@ def get_trade_timeline(trade_id: int) -> dict | None:
             "events": [dict(e) for e in events], "management": management}
 
 
+def list_journal_setups(limit: int, trading_day: str | None = None) -> list[dict]:
+    with _conn() as conn:
+        rows = conn.execute(
+            """SELECT s.id, s.trading_day, s.generated_at, s.decision, s.strike, s.snapshot_json,
+                      CASE WHEN p.closed_at IS NOT NULL THEN p.net_pnl END AS net_pnl
+                 FROM trade_setups s LEFT JOIN paper_trades p ON p.setup_id = s.id
+                WHERE s.decision IN ('CE_BUY', 'PE_BUY') AND (? IS NULL OR s.trading_day = ?)
+                ORDER BY s.id DESC LIMIT ?""",
+            (trading_day, trading_day, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def save_backtest_journal(run_key: str, rows: list[dict]) -> None:
+    with _conn() as conn:
+        conn.execute("DELETE FROM backtest_journal WHERE run_key = ?", (run_key,))
+        conn.executemany(
+            "INSERT INTO backtest_journal (run_key, session_date, event_time, row_json) VALUES (?, ?, ?, ?)",
+            [(run_key, row["date"], row["event_time"], json.dumps(row, allow_nan=False)) for row in rows],
+        )
+
+
+def list_backtest_journal(limit: int, trading_day: str | None = None) -> list[dict]:
+    with _conn() as conn:
+        rows = conn.execute(
+            """SELECT row_json FROM backtest_journal WHERE (? IS NULL OR session_date = ?)
+                ORDER BY event_time DESC, run_key LIMIT ?""", (trading_day, trading_day, limit),
+        )
+        return [json.loads(row[0]) for row in rows]
+
+
 def paper_analytics_summary() -> dict:
     """Return evidence-based analytics from closed paper trades only.
 

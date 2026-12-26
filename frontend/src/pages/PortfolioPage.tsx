@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageCard, StatTile } from "../components/PageCard";
+import { PaperTradeJournal } from "../components/PaperTradeJournal";
 import { api } from "../services/api";
 import type { OpenPaperManagement, PaperTrade } from "../types/operations";
 
@@ -56,7 +57,9 @@ export function PortfolioPage() {
       </>}
     </PageCard>
 
-    <PageCard title="Paper Trade Journal" accent="#7c6ff7">
+    <PaperTradeJournal />
+
+    <PageCard title="Paper Trades" accent="#7c6ff7">
       {error ? <div className="error-box">{error}</div> : null}
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>ID</th><th>Contract</th><th>Qty</th><th>Entry</th><th>Status</th><th>Net P&L</th><th>Exit reason</th></tr></thead>

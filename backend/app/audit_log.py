@@ -27,6 +27,8 @@ def log_decision(response: LiveDecisionResponse, outcome_status: str = "GENERATE
         "plan": asdict(response.decision.plan) if response.decision.plan else None,
         "risk_approved": response.risk.approved,
         "risk_reasons": response.risk.reasons,
+        "levels": response.levels,
+        "explanation": response.decision.explanation,
         "agent_scores": {a.name: a.score for a in response.agents},
     }
     with open(settings.audit_log_path, "a") as f:

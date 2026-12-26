@@ -73,9 +73,24 @@ export interface AgentRegistry {
   agents: AgentRegistryItem[]; alignment: Record<string, unknown>; debate: Record<string, unknown>;
   final_decision: Record<string, unknown>; execution_mode: string;
 }
+export type IndexStrategyPreset = "nifty_opening_range" | "nifty_opening_range_directional" | "nifty_opening_range_two_close" | "nifty_opening_range_retest";
+
 export interface StrategyLabResult {
   run_at: string; name: string; summary: Record<string, unknown>; trades: Array<Record<string, unknown>>;
   walk_forward_splits: Array<Record<string, number>>; config: Record<string, unknown>;
+  strategy?: IndexStrategyPreset;
+  result_unit?: "index_points";
+  opening_range?: { session_date: string; range_minutes: number; range_high: number; range_low: number };
+  opening_range_sessions?: Array<{
+    session_date: string; range_high: number; range_low: number; net_points: number;
+    trade_count: number; outcome: string; signal: { side: "LONG" | "SHORT" } | null;
+  }>;
+  walk_forward_results?: Array<{
+    test_start_at: string; test_end_at: string; signal_count: number;
+    summary: { total: number; net_pnl?: number; max_drawdown?: number };
+  }>;
+  purged_walk_forward_splits?: Array<Record<string, number>>;
+  research_trial_certification?: { status: string; blockers: string[] };
   promotion_status: string; note: string;
 }
 
@@ -184,4 +199,12 @@ export interface SetupConfiguration {
   profit_withdrawal_threshold:number; default_stop_loss_pct:number;
   zerodha:{connected:boolean;checked_at?:string;source?:string;user_id?:string;error?:string};
   https_required_for_token_refresh:boolean; https_configured:boolean; secrets_exposed:false;
+}
+
+export interface PaperJournalRow {
+  id: string; source?: "backtest"; date: string; event_time: string | null; decision: "CE" | "PE" | "NO_TRADE";
+  prior_high: number | null; prior_low: number | null; prior_close: number | null;
+  opening_gap_points: number | null; trigger: string | null; strike: number | null; expiry: string | null;
+  bid: number | null; ask: number | null; iv_pct: number | null; invalidation: string | null;
+  planned_loss_rupees: number | null; net_pnl_rupees: number | null; simulated_pnl_rupees?: number | null;
 }
