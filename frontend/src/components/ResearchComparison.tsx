@@ -84,7 +84,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
       <StatTile label="Net P&L after costs" value={stats.trades && stats.net != null
         ? stats.net.toLocaleString("en-IN", {style:"currency", currency:"INR"}) : "—"} />
     </div>}
-    <PageCard title="Options backtest comparison" accent="#38bdf8">
+    <PageCard title="Options backtest comparison · Preset summary" accent="#38bdf8">
     <div className="strategy-input-controls">
       <label>Open a local competition report
         <input type="file" accept=".json" onChange={async event => {
