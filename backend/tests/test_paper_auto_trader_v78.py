@@ -10,7 +10,7 @@ from app.live_intelligence_history import list_history
 
 
 class Source:
-    timestamp = datetime.now(timezone.utc).isoformat()
+    timestamp = "2026-09-28T04:30:00+00:00"
 
     def get_option_chain(self, atm_range=8):
         return {
@@ -46,7 +46,7 @@ def _configure(monkeypatch):
     monkeypatch.setattr(settings, "paper_auto_trader_min_score", 70)
     monkeypatch.setattr(settings, "paper_auto_trader_grades", "A,A+")
     monkeypatch.setattr(settings, "paper_capital", 100000.0)
-    monkeypatch.setattr(settings, "max_risk_per_trade_pct", 5.0)
+    monkeypatch.setattr(settings, "max_risk_per_trade_pct", 2.0)
     monkeypatch.setattr(settings, "max_capital_utilization_pct", 80.0)
     monkeypatch.setattr(settings, "risk_cooldown_minutes", 0)
     monkeypatch.setattr(settings, "nifty_lot_size", 65)
@@ -64,7 +64,7 @@ def test_auto_trader_opens_paper_trade_only(tmp_path, monkeypatch):
     assert result["execution_mode"] == "PAPER_ONLY"
     assert result["live_orders_enabled"] is False
     assert store.get_open_paper_trade()["option_type"] == "CE"
-    assert len(list_history()) == 1
+    assert len(list_history(trading_day="2026-09-28")) == 1
 
 
 def test_auto_trader_waits_when_market_closed(tmp_path, monkeypatch):

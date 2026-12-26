@@ -4,6 +4,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Any
+from math import isfinite
 
 from app import store
 from app.config import settings
@@ -28,7 +29,8 @@ class PaperSetupNotReady(RuntimeError):
 
 def _num(value: Any, default: float = 0.0) -> float:
     try:
-        return float(value)
+        number = float(value)
+        return number if isfinite(number) else default
     except (TypeError, ValueError):
         return default
 
@@ -38,6 +40,7 @@ def build_paper_setup_candidate(
     trend: dict[str, Any] | None = None,
     *,
     max_age_sec: int = 30,
+    as_of: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a human-reviewable paper setup from validated broker data.
 
@@ -45,7 +48,7 @@ def build_paper_setup_candidate(
     a deterministic DRAFT setup when the live-intelligence gate is READY and
     the intraday OI/PCR trend has a directional confirmation.
     """
-    intelligence = analyse_live_market(snapshot, max_age_sec=max_age_sec)
+    intelligence = analyse_live_market(snapshot, max_age_sec=max_age_sec, as_of=as_of)
     blockers = list(intelligence.get("blockers") or [])
     warnings = list(intelligence.get("warnings") or [])
     trend = trend or {}
@@ -74,6 +77,14 @@ def build_paper_setup_candidate(
         blockers.append(f"No tradable {option_type} contract found near ATM")
 
     if leg is not None:
+        if "quote_timestamp" in leg:
+            try:
+                stamp = datetime.fromisoformat(str(leg["quote_timestamp"]).replace("Z", "+00:00"))
+                age = ((as_of or datetime.now(timezone.utc)) - stamp).total_seconds()
+                if not 0 <= age <= max_age_sec:
+                    blockers.append("Selected contract quote is stale or future-dated")
+            except (TypeError, ValueError):
+                blockers.append("Invalid selected contract quote timestamp")
         bid = _num(leg.get("bid"))
         ask = _num(leg.get("ask"))
         oi = _num(leg.get("oi"))
@@ -115,10 +126,11 @@ def build_paper_setup_candidate(
     entry = round(_num(leg.get("ask")), 2)
     strike = int(_num(leg.get("strike")))
     stop_loss = round(entry * (1 - settings.paper_default_stop_loss_pct / 100), 2)
-    target_1 = round(entry * 1.30, 2)
-    target_2 = round(entry * 1.50, 2)
-    risk = max(0.01, entry - stop_loss)
-    rr = round((target_1 - entry) / risk, 2)
+    effective = round(entry + settings.paper_slippage_rupees, 2)
+    risk = max(0.01, effective - stop_loss)
+    rr = max(2.0, settings.min_risk_reward)
+    target_1 = round(effective + rr * risk, 2)
+    target_2 = round(max(entry * 1.50, target_1 + risk), 2)
     captured_at = snapshot.get("timestamp") or snapshot.get("captured_at") or datetime.now(timezone.utc).isoformat()
     rationale = [
         f"Live-intelligence gate READY at {intelligence.get('readiness_score')}/100",

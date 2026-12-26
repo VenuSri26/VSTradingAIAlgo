@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from statistics import median
 from typing import Any
+from math import isfinite
 
 
 def _legs(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
@@ -17,7 +18,8 @@ def _legs(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _num(value: Any, default: float = 0.0) -> float:
     try:
-        return float(value)
+        number = float(value)
+        return number if isfinite(number) else default
     except (TypeError, ValueError):
         return default
 
@@ -41,14 +43,14 @@ def _max_pain(snapshot: dict[str, Any]) -> int | None:
     return min(loss_by_strike, key=loss_by_strike.get)
 
 
-def analyse_live_market(snapshot: dict[str, Any], *, max_age_sec: int = 30) -> dict[str, Any]:
+def analyse_live_market(snapshot: dict[str, Any], *, max_age_sec: int = 30, as_of: datetime | None = None) -> dict[str, Any]:
     """Normalize and validate a broker option-chain snapshot.
 
     The function is intentionally deterministic and broker-agnostic so it can
     be tested offline. It never authorizes execution; it only reports readiness.
     """
     legs = _legs(snapshot)
-    now = datetime.now(timezone.utc)
+    now = as_of or datetime.now(timezone.utc)
     warnings: list[str] = []
     blockers: list[str] = []
 
@@ -58,10 +60,12 @@ def analyse_live_market(snapshot: dict[str, Any], *, max_age_sec: int = 30) -> d
         try:
             ts = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
             if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=timezone.utc)
-            age_sec = max(0.0, (now - ts.astimezone(timezone.utc)).total_seconds())
+                raise ValueError("Timezone required")
+            age_sec = (now - ts.astimezone(timezone.utc)).total_seconds()
+            if age_sec < 0:
+                blockers.append("Snapshot timestamp is in the future")
         except ValueError:
-            warnings.append("Invalid snapshot timestamp")
+            blockers.append("Invalid snapshot timestamp")
     else:
         blockers.append("Snapshot timestamp is missing")
 

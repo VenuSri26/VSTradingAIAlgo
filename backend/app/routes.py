@@ -820,27 +820,7 @@ def execution_order_events(execution_id: str, limit: int = 100):
 
 @router.post("/api/execution/orders/{execution_id}/submit", dependencies=[Depends(require_admin_token)])
 def execution_submit(execution_id: str, body: LiveExecutionRequest):
-    if not settings.is_live():
-        raise HTTPException(status_code=409, detail="Live execution is unavailable outside TRADING_MODE=live")
-    if not settings.live_orders_enabled:
-        raise HTTPException(status_code=409, detail="LIVE_ORDERS_ENABLED is false")
-    from app.execution_spine import submit_once
-    from app.zerodha_execution_adapter import ZerodhaExecutionAdapter
-    try:
-        ds = get_data_source()
-        return submit_once(
-            execution_id,
-            broker=ZerodhaExecutionAdapter(ds),
-            data_source=ds,
-            live_enabled=settings.live_orders_enabled,
-            confirmation_text=body.confirmation_text,
-        )
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    raise HTTPException(status_code=409, detail="Broker submission disabled in this release")
 
 
 @router.post("/api/execution/orders/{execution_id}/reconcile", dependencies=[Depends(require_admin_token)])

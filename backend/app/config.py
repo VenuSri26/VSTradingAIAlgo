@@ -45,7 +45,7 @@ class Settings:
     max_capital_utilization_pct: float = float(os.getenv("MAX_CAPITAL_UTILIZATION_PCT", "80"))
     max_data_age_sec: float = float(os.getenv("MAX_DATA_AGE_SEC", "10"))
     vix_spike_threshold: float = float(os.getenv("VIX_SPIKE_THRESHOLD", "22"))
-    min_risk_reward: float = float(os.getenv("MIN_RISK_REWARD", "1.5"))
+    min_risk_reward: float = float(os.getenv("MIN_RISK_REWARD", "2"))
     paper_capital: float = float(os.getenv("PAPER_CAPITAL", "10000"))
     max_risk_per_trade_pct: float = float(os.getenv("MAX_RISK_PER_TRADE_PCT", "2"))
     paper_slippage_rupees: float = float(os.getenv("PAPER_SLIPPAGE_RUPEES", "0.5"))
@@ -336,8 +336,8 @@ def validate(settings_obj: Settings = settings) -> list[str]:
         problems.append("WEBSOCKET_ATM_RANGE must be between 2 and 20")
     if settings_obj.paper_capital <= 0:
         problems.append("PAPER_CAPITAL must be > 0")
-    if not 0 < settings_obj.max_risk_per_trade_pct <= 10:
-        problems.append("MAX_RISK_PER_TRADE_PCT must be between 0 and 10")
+    if not 1 <= settings_obj.max_risk_per_trade_pct <= 2:
+        problems.append("MAX_RISK_PER_TRADE_PCT must be between 1 and 2")
     if settings_obj.paper_slippage_rupees < 0:
         problems.append("PAPER_SLIPPAGE_RUPEES must be >= 0")
     if settings_obj.paper_cost_rate < 0:
@@ -396,8 +396,8 @@ def validate(settings_obj: Settings = settings) -> list[str]:
         problems.append("ADMIN_TOKEN is required in live mode for protected position endpoints")
     if settings_obj.execution_preview_ttl_sec < 30:
         problems.append("EXECUTION_PREVIEW_TTL_SEC must be >= 30")
-    if settings_obj.live_orders_enabled and not settings_obj.is_live():
-        problems.append("LIVE_ORDERS_ENABLED requires TRADING_MODE=live")
+    if settings_obj.live_orders_enabled:
+        problems.append("Live orders are disabled in this release")
 
     return problems
 

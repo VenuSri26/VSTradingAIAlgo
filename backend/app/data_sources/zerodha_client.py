@@ -143,7 +143,7 @@ class ZerodhaDataSource(DataSource):
         if not self._connected:
             raise DataUnavailable("Zerodha session not authenticated")
         interval_map = {"1m": "minute", "3m": "3minute", "5m": "5minute",
-                         "15m": "15minute", "1d": "day"}
+                         "15m": "15minute", "30m": "30minute", "60m": "60minute", "1d": "day"}
         interval = interval_map.get(timeframe)
         if interval is None:
             raise DataUnavailable(f"Unsupported timeframe {timeframe}")
@@ -159,7 +159,7 @@ class ZerodhaDataSource(DataSource):
                 from_date = now - pd.Timedelta(days=max(lookback * 3, 15))
             else:
                 from_date = now - pd.Timedelta(
-                    minutes=lookback * 20 + 1440
+                    minutes=lookback * {"30m": 180, "60m": 360}.get(timeframe, 20) + 1440
                 )
 
             candles = self._kite.historical_data(
@@ -178,7 +178,7 @@ class ZerodhaDataSource(DataSource):
             self._last_market_timestamp = pd.Timestamp(df.index[-1]).to_pydatetime().isoformat()
         # NO LOOKAHEAD: drop the last candle if it is still forming
         if len(df) and df.index[-1] > datetime.now(timezone.utc) - pd.Timedelta(
-            minutes={"1m": 1, "3m": 3, "5m": 5, "15m": 15, "1d": 1440}[timeframe]
+            minutes={"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30, "60m": 60, "1d": 1440}[timeframe]
         ):
             df = df.iloc[:-1]
         return df[["open", "high", "low", "close", "volume"]]
@@ -258,60 +258,20 @@ class ZerodhaDataSource(DataSource):
             normalized_qts = _exchange_timestamp_iso(qts)
             if normalized_qts is not None:
                 self._last_market_timestamp = normalized_qts
-        return {"atm": atm, "spot": spot, "chain": chain, "expiry": str(nearest_expiry)}
+        timestamps = [leg["quote_timestamp"] for legs in chain.values() for leg in legs]
+        oldest = min(timestamps) if timestamps and all(timestamps) else None
+        return {"atm": atm, "spot": spot, "chain": chain, "expiry": str(nearest_expiry), "timestamp": oldest}
 
-    # ---- order placement -------------------------------------------------
-    # NOT called automatically anywhere in this project. Positions are
-    # tracked via app/store.py's manual open/close endpoints — you place the
-    # order yourself (here, or in the Kite app) and then record it. Wiring
-    # these into an automatic "AI decides -> AI places order" flow is a
-    # deliberate scope boundary, not an oversight: spec section 46 and the
-    # project's whole design keep a human in the loop before real capital
-    # moves. These methods exist so that loop is a button click, not a
-    # manual Kite Connect API call, once you decide to close that gap.
-
+    # Retain the method signatures for callers while disabling broker writes.
     def place_order(self, tradingsymbol: str, transaction_type: str, quantity: int,
                      order_type: str = "MARKET", product: str = "MIS", price: float | None = None,
                      trigger_price: float | None = None, variety: str = "regular") -> str:
-        """transaction_type: 'BUY' or 'SELL'. Returns the Kite order_id.
-        Standard place_order — for large Nifty option quantities that may
-        exceed the exchange freeze limit, use place_autoslice_order instead."""
-        try:
-            return self._kite.place_order(
-                variety=variety, exchange="NFO", tradingsymbol=tradingsymbol,
-                transaction_type=transaction_type, quantity=quantity, product=product,
-                order_type=order_type, price=price, trigger_price=trigger_price,
-            )
-        except Exception as e:
-            raise DataUnavailable(f"Zerodha place_order failed: {e}") from e
+        raise DataUnavailable("Broker submission disabled in this release")
 
     def place_autoslice_order(self, tradingsymbol: str, transaction_type: str, quantity: int,
                                order_type: str = "MARKET", product: str = "MIS",
                                price: float | None = None) -> list[str]:
-        """Uses pykiteconnect's place_autoslice_order, which automatically
-        splits an order exceeding the exchange freeze limit into multiple
-        orders instead of the whole order being rejected. Falls back to a
-        single place_order if the installed kiteconnect version predates
-        this method (added in a recent pykiteconnect release — verify
-        `pip show kiteconnect` supports it; check the official repo's
-        CHANGELOG if unsure). Returns a list of order_ids (one order_id if
-        no slicing was needed)."""
-        if hasattr(self._kite, "place_autoslice_order"):
-            try:
-                result = self._kite.place_autoslice_order(
-                    variety="regular", exchange="NFO", tradingsymbol=tradingsymbol,
-                    transaction_type=transaction_type, quantity=quantity, product=product,
-                    order_type=order_type, price=price,
-                )
-                # SDK returns either a single order_id or a list depending
-                # on whether slicing actually occurred — normalise to a list
-                return result if isinstance(result, list) else [result]
-            except Exception as e:
-                raise DataUnavailable(f"Zerodha place_autoslice_order failed: {e}") from e
-        # older SDK without autoslice support — single order, exchange will
-        # reject it directly if it's over the freeze limit rather than silently failing
-        order_id = self.place_order(tradingsymbol, transaction_type, quantity, order_type, product, price)
-        return [order_id]
+        raise DataUnavailable("Broker submission disabled in this release")
 
     def get_last_tick_timestamp(self) -> str:
         if not self._connected:

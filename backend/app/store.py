@@ -312,6 +312,12 @@ def open_paper_trade(setup_id: int, quantity: int, entry_price: float, slippage_
         raise ValueError("Setup has incomplete option plan")
     effective_entry = round(entry_price + max(0.0, slippage_rupees), 2)
     with _conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        eligible = conn.execute(
+            "SELECT 1 FROM trade_setups WHERE id=? AND status='APPROVED'", (setup_id,)
+        ).fetchone()
+        if not eligible or conn.execute("SELECT kill_switch FROM risk_state WHERE id=1").fetchone()[0]:
+            raise ValueError("Setup unavailable or kill switch active")
         cur = conn.execute(
             """INSERT INTO paper_trades (setup_id, trading_day, option_type, strike, quantity,
                entry_price, entry_reference, entry_slippage, stop_loss, target_1, target_2,

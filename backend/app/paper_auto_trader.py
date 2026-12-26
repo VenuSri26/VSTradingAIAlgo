@@ -109,15 +109,22 @@ def _finalized_candle(data_source: Any, now: datetime) -> dict[str, Any]:
         start = raw_start.to_pydatetime() if hasattr(raw_start, "to_pydatetime") else raw_start
         if not isinstance(start, datetime) or start.tzinfo is None:
             raise ValueError("timezone missing")
-        start = start.astimezone(timezone.utc).replace(second=0, microsecond=0)
+        start = start.astimezone(timezone.utc)
     except (TypeError, ValueError, AttributeError) as exc:
         raise RuntimeError("FINALIZED_CANDLE_INVALID: timestamp must be timezone-aware") from exc
-    if start.minute % 3:
+    if start.minute % 3 or start.second or start.microsecond:
         raise RuntimeError("FINALIZED_CANDLE_INVALID: timestamp is not aligned to a 3m boundary")
     end = start + timedelta(minutes=3)
     if end > now.astimezone(timezone.utc):
         raise RuntimeError("UNFINALIZED_CANDLE: latest 3m candle is still forming")
-    row = frame.iloc[-1]
+    if now.astimezone(timezone.utc) - end >= timedelta(minutes=3):
+        raise RuntimeError("STALE_CANDLE: missing recent 3m candle")
+    if frame.index.has_duplicates or not frame.index.is_monotonic_increasing:
+        raise RuntimeError("INVALID_CANDLE_ORDER")
+    from app.strategy_validation import validate_candles
+    row = validate_candles(frame).iloc[-1]
+    if row["low"] <= 0:
+        raise RuntimeError("INVALID_CANDLE_PRICE")
     return {
         "start": start.isoformat(),
         "end": end.isoformat(),
@@ -170,10 +177,10 @@ def run_once(data_source: Any, now: datetime | None = None,
         # to populate OI/PCR history. v7.8 records the sample itself, allowing
         # the autonomous loop to build directional evidence without UI traffic.
         record_snapshot(analyse_live_market(
-            snapshot, max_age_sec=settings.paper_auto_trader_max_age_sec
-        ))
+            snapshot, max_age_sec=settings.paper_auto_trader_max_age_sec, as_of=now
+        ), as_of=now)
         preview = build_paper_setup_candidate(
-            snapshot, trend_provider(limit=60), max_age_sec=settings.paper_auto_trader_max_age_sec
+            snapshot, trend_provider(limit=60), max_age_sec=settings.paper_auto_trader_max_age_sec, as_of=now
         )
         preview["finalized_candle"] = candle
         if preview.get("status") == "READY_FOR_HUMAN_REVIEW" and settings.paper_require_full_pipeline:

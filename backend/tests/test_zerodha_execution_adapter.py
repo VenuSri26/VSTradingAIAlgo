@@ -76,16 +76,12 @@ def test_rejects_non_option_nifty_symbol():
         adapter.place_buy_once(_order(tradingsymbol="NIFTY25000FUT"), "tag-1")
 
 
-def test_place_buy_once_happy_path_strips_exchange_prefix_and_tags_order():
+def test_valid_order_is_blocked_before_broker_submission():
     kite = FakeKite(order_id="OID-42")
     adapter = ZerodhaExecutionAdapter(FakeDataSource(kite))
-    order_id = adapter.place_buy_once(_order(), "vst-tag-77")
-    assert order_id == "OID-42"
-    assert kite.last_place_order_kwargs["tradingsymbol"] == "NIFTY25000CE"
-    assert kite.last_place_order_kwargs["transaction_type"] == "BUY"
-    assert kite.last_place_order_kwargs["exchange"] == "NFO"
-    assert kite.last_place_order_kwargs["quantity"] == 75
-    assert kite.last_place_order_kwargs["tag"] == "vst-tag-77"
+    with pytest.raises(RuntimeError, match="disabled"):
+        adapter.place_buy_once(_order(), "vst-tag-77")
+    assert kite.last_place_order_kwargs is None
 
 
 def test_list_orders_and_trades_handle_falsy_broker_response():

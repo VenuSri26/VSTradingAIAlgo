@@ -28,8 +28,8 @@ def _latest(conn: sqlite3.Connection, trading_day: str) -> sqlite3.Row | None:
     ).fetchone()
 
 
-def record_snapshot(analysis: dict[str, Any]) -> dict[str, Any]:
-    captured_at = _now_iso()
+def record_snapshot(analysis: dict[str, Any], *, as_of: datetime | None = None) -> dict[str, Any]:
+    captured_at = as_of.isoformat() if as_of else _now_iso()
     day = _trading_day(captured_at)
     with _conn() as conn:
         previous = _latest(conn, day)

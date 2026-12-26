@@ -8,12 +8,12 @@ from app.config import settings
 
 
 def _payload():
-    return {"timestamp":"2026-08-02T10:00:00+00:00","decision":{"decision":"CE_BUY","grade":"A","alignment_score":80,"explanation":"x","plan":{"option_type":"CE","strike":25000,"entry_low":100,"entry_high":105,"stop_loss":90,"target_1":120,"target_2":140,"risk_reward":2}}}
+    return {"timestamp":"2026-08-02T10:00:00+00:00","decision":{"decision":"CE_BUY","grade":"A","alignment_score":80,"explanation":"x","plan":{"option_type":"CE","strike":25000,"entry_low":100,"entry_high":105,"stop_loss":90,"target_1":122,"target_2":140,"risk_reward":2}}}
 
 
 def test_risk_supervisor_allows_safe_trade(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "risk.db"))
-    monkeypatch.setattr(settings, "max_risk_per_trade_pct", 10.0)
+    monkeypatch.setattr(settings, "paper_capital", 100000.0)
     setup_id = store.create_trade_setup("risk-safe", _payload())
     setup = store.review_trade_setup(setup_id, "APPROVED", "ok")
     decision = evaluate_paper_entry(setup, 100)

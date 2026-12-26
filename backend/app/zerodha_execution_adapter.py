@@ -31,20 +31,7 @@ class ZerodhaExecutionAdapter:
 
     def place_buy_once(self, order: dict[str, Any], broker_tag: str) -> str:
         self._validate(order)
-        symbol = str(order["tradingsymbol"]).upper().replace("NFO:", "")
-        # No retry wrapper here. If this call raises after the broker accepted it,
-        # the caller MUST mark the execution UNKNOWN and reconcile by broker_tag.
-        return str(self._kite.place_order(
-            variety="regular",
-            exchange="NFO",
-            tradingsymbol=symbol,
-            transaction_type="BUY",
-            quantity=int(order["quantity"]),
-            product=str(order.get("product") or "MIS"),
-            order_type=str(order.get("order_type") or "MARKET"),
-            price=order.get("price"),
-            tag=broker_tag,
-        ))
+        raise RuntimeError("Broker submission disabled in this release")
 
     def list_orders(self) -> list[dict[str, Any]]:
         return list(self._kite.orders() or [])
