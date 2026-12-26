@@ -4,6 +4,8 @@ For the isolated V7.9 paper research branch, start with [status](PROJECT_STATUS.
 
 See [fixed-budget backtests and historical data sources](RISK_REPLAY.md) for the new offline comparison.
 
+[Weekly NIFTY historical simulation and 5% debit cap](WEEKLY_REPLAY.md)
+
 ## Quick start
 
 ```bash

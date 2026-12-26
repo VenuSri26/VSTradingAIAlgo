@@ -1,0 +1,132 @@
+"""Educational replay of TradeMarkk's April–May 2026 NIFTY expiry files."""
+from argparse import ArgumentParser
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from app.market_time import IST, is_regular_nse_fo_day
+from app.risk_replay import (STRATEGIES, BAR_DURATION, _exit_cutoff, execute, leaderboard,
+                             plan, signals, strike_and_side)
+
+# Front weekly only, excluding monthly expiry weeks. April 14 was a holiday.
+WINDOWS = (("04-01", "04-07"), ("04-08", "04-13"), ("04-15", "04-21"),
+           ("04-29", "05-05"), ("05-06", "05-12"), ("05-13", "05-19"),
+           ("05-27", "06-02"))
+LOT, TICK = 65, .05
+
+
+def candles(raw, expiry=None):
+    keys = ["option_type", "strike"] if expiry else []
+    if raw.timestamp.dt.tz is None or not raw.symbol.eq("NIFTY").all():
+        raise ValueError("Require timestamped NIFTY data")
+    if expiry and (not raw.expiry.astype(str).eq(expiry).all()
+                   or not raw.option_type.isin(["CE", "PE"]).all()
+                   or (raw.volume % LOT != 0).any()):
+        raise ValueError("Unexpected expiry, option side or volume units")
+    df = raw.copy()
+    df["timestamp"] = df.timestamp.dt.tz_convert(IST)
+    df = df.set_index("timestamp").sort_index().between_time("09:15", "15:30", inclusive="left").reset_index()
+    if df.duplicated(keys + ["timestamp"]).any() or not df.timestamp.eq(df.timestamp.dt.floor("min")).all():
+        raise ValueError("Duplicate or misaligned minute")
+    valid = (np.isfinite(df[["open", "high", "low", "close", "volume"]]).all(axis=1)
+             & (df.low > 0) & (df.volume >= 0) & (df.low <= df[["open", "close"]].min(axis=1))
+             & (df.high >= df[["open", "close"]].max(axis=1)))
+    df = df.loc[valid].copy()
+    df["bar"] = df.timestamp.dt.floor("3min")
+    bars = df.groupby(keys + ["bar"], sort=False).agg(
+        open=("open", "first"), high=("high", "max"), low=("low", "min"),
+        close=("close", "last"), volume=("volume", "sum"), minutes=("timestamp", "size"))
+    return bars[bars.minutes == 3].drop(columns="minutes").reset_index().set_index("bar").sort_index()
+
+
+def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True):
+    if signal is None:
+        return dict(status="NO_SIGNAL")
+    entry = pd.Timestamp(signal["confirmed_at"])
+    cutoff = _exit_cutoff(entry)
+    if entry >= cutoff:
+        return dict(status="NO_FILL")
+    atm, side = strike_and_side(signal)
+    prior = entry - BAR_DURATION
+    row = dict(status="DATA_UNAVAILABLE", side=side, expiry=expiry, atm=atm, entry_at=entry.isoformat())
+    incomplete = False
+    for step in range(21):
+        strike = atm + (50 if side == "CE" else -50) * step
+        option = chain.get((side, strike))
+        if option is None or prior not in option.index or option.at[prior, "volume"] < LOT * 4:
+            incomplete = True
+            continue
+        premium = float(option.at[prior, "close"])
+        order = plan(premium, TICK, LOT, capital, risk, weekly=True, debit_cap=debit_cap)
+        if not order:
+            continue
+        # Freeze the strike and upper size before observing the next open.
+        row.update(strike=strike, reference_premium=premium, otm_steps=step)
+        return execute(row, option, entry, cutoff, name, capital, risk, TICK, LOT,
+                       debit_cap=debit_cap, weekly_lots=min(order["lots"], int(option.at[prior, "volume"]) // (LOT * 4)))
+    if incomplete:
+        return dict(row, reason="NO_ELIGIBLE_OBSERVED_STRIKE")
+    return dict(row, status="RISK_REJECTED")
+
+
+def run(folder, risk, debit_cap=True):
+    if not 1 <= risk <= 5:
+        raise ValueError("Weekly research risk must be 1–5%")
+    sources = {}
+
+    def load(name):
+        path = folder / (name + ".parquet")
+        sources[path.name] = sha256(path.read_bytes()).hexdigest()
+        df = pd.read_parquet(path, engine="pyarrow")
+        return df.loc[df.timestamp.between("2026-04-01", "2026-05-30")]
+
+    spot = candles(load("NIFTY"))
+    results = {c: {s: [] for s in STRATEGIES} for c in (10000, 100000)}
+    dates = set()
+    for start, end in WINDOWS:
+        expiry = "2026-" + end
+        bars = candles(load(expiry), expiry)
+        for day in pd.date_range("2026-" + start, min(expiry, "2026-05-29"), tz=IST):
+            if not is_regular_nse_fo_day(day.date()):
+                continue
+            key = day.date().isoformat()
+            if key in dates:
+                raise ValueError("Overlapping windows")
+            dates.add(key)
+            index = spot.loc[spot.index.normalize() == day]
+            options = bars.loc[bars.index.normalize() == day]
+            chain = {k: g for k, g in options.groupby(["option_type", "strike"])}
+            entries = dict(signals(index)) if len(index) == 125 else {}
+            for capital, strategies in results.items():
+                for name in strategies:
+                    if not entries or not chain:
+                        row = dict(status="DATA_UNAVAILABLE", reason="SESSION_INCOMPLETE")
+                    else:
+                        row = weekly_trade(chain, expiry, name, entries[name], capital, risk, debit_cap)
+                    strategies[name].append(dict(row, session_date=key, expiry_day=key == expiry))
+    for capital, strategies in results.items():
+        report = leaderboard(strategies, dates, capital, risk)
+        report["risk"].update(weekly=True, debit_cap=debit_cap)
+        report.update(source="https://huggingface.co/datasets/thetrademarkk/india-index-options-1m",
+                      license="CC BY-NC 4.0, educational use", source_sha256=sources)
+        yield capital, report
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--risk-pct", type=float, default=5)
+    parser.add_argument("--stop-only", action="store_true", help="Diagnostic only, can exceed the risk budget")
+    parser.add_argument("--prefix", type=Path, required=True)
+    args = parser.parse_args()
+    for amount, data in run(args.folder, args.risk_pct, not args.stop_only):
+        with Path(f"{args.prefix}-{amount}.json").open("x", encoding="utf8") as output:
+            json.dump(data, output, indent=2, allow_nan=False)
+        print(amount, data["sessions"], "sessions", len(data["excluded"]), "excluded")
+        for s in data["leaderboard"]:
+            m = s["covered"]
+            print(s["strategy"], m["trades"], m["wins"], m["net"], m["drawdown"],
+                  m["budget_breaches"], m["risk_rejected"], s["reasons"])

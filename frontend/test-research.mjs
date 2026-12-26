@@ -24,6 +24,10 @@ try {
     assert.ok(html.includes(report.leaderboard[0].observations[0].session_date));
     if (report.risk) {
       assert.ok(html.includes("Fixed capital"));
+      if (report.risk.weekly) {
+        assert.throws(() => parse({...report, risk:{...report.risk, risk_pct:5.1}}));
+        if (report.risk.debit_cap) assert.ok(html.includes("Full premium plus estimated fees"));
+      }
       if (report.leaderboard.every(r => r.paired.trades === 0)) {
         assert.ok(html.includes("No trades filled") && html.includes("Excluded by baseline only"));
         assert.ok(!html.includes("Profit factor"));

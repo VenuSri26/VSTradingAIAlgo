@@ -41,8 +41,8 @@ def signals(frame):
     yield "nifty_premium_breakout", opening_range_signal(frame)[1]["signal"]
 
 
-def plan(raw, tick, lot, capital, risk_pct):
-    if not (isfinite(capital) and 0 < capital <= 1e9 and 1 <= risk_pct <= 2):
+def plan(raw, tick, lot, capital, risk_pct, *, weekly=False, max_lots=None, debit_cap=False):
+    if not (isfinite(capital) and 0 < capital <= 1e9 and 1 <= risk_pct <= (5 if weekly else 2)):
         raise ValueError("Invalid research capital or risk")
     buy = _fill_price(raw, tick, buying=True)
     stop = round(buy * 0.8, 8)
@@ -56,11 +56,14 @@ def plan(raw, tick, lot, capital, risk_pct):
 
     budget = round(capital * risk_pct / 100, 2)
     low, high = 0, int(capital * 0.8 / (lot * buy))
+    if max_lots is not None:
+        high = min(high, max_lots)
     while low < high:
         mid = (low + high + 1) // 2
         qty = mid * lot
         fees = sum(_fees(buy, stopped, qty).values())
-        if -net(stopped, qty) <= budget and buy * qty + fees <= capital * 0.8:
+        debit_ok = not debit_cap or buy * qty + sum(_fees(buy, buy, qty).values()) <= budget
+        if debit_ok and -net(stopped, qty) <= budget and buy * qty + fees <= capital * 0.8:
             low = mid
         else:
             high = mid - 1
@@ -73,7 +76,8 @@ def plan(raw, tick, lot, capital, risk_pct):
         shortfall = 2 * loss - net(_fill_price(target, tick, buying=False), qty)
         if shortfall <= 0:
             return dict(quantity=qty, lots=low, planned_risk=loss, budget=budget,
-                        buy=buy, stop=stop, target=target)
+                        buy=buy, stop=stop, target=target,
+                        debit_reserve=round(buy * qty + sum(_fees(buy, buy, qty).values()), 2))
         target = round(target + shortfall / qty + tick, 8)
     raise ValueError("Unable to form a net 2R target")
 
@@ -93,7 +97,11 @@ def simulate(record, expiry, name, signal, capital, risk_pct):
     contract = OptionContract.from_dict(record["contract"])
     if (contract.expiry, contract.strike, contract.side) != (date.fromisoformat(expiry), strike, side):
         return dict(row, reason="CONTRACT_MISMATCH")
-    option = _frame(record["option"])
+    return execute(row, _frame(record["option"]), entry, cutoff, name, capital, risk_pct,
+                   float(record["tick_size"]), contract.lot_size)
+
+
+def execute(row, option, entry, cutoff, name, capital, risk_pct, tick, lot, *, weekly_lots=None, debit_cap=False):
     if name == "nifty_premium_breakout":
         prior = option.reindex(pd.date_range(end=entry - BAR_DURATION, periods=6, freq=BAR_DURATION))
         if prior.close.isna().any() or (prior.volume <= 0).any():
@@ -102,9 +110,8 @@ def simulate(record, expiry, name, signal, capital, risk_pct):
             return dict(row, status="NO_SIGNAL")
     if entry not in option.index:
         return dict(row, reason="ENTRY_BAR_MISSING")
-    tick = float(record["tick_size"])
     raw = float(option.at[entry, "open"])
-    order = plan(raw, tick, contract.lot_size, capital, risk_pct)
+    order = plan(raw, tick, lot, capital, risk_pct, weekly=weekly_lots is not None, max_lots=weekly_lots, debit_cap=debit_cap)
     if not order:
         return dict(row, status="RISK_REJECTED")
     row.update(order)
@@ -167,6 +174,10 @@ def compare_risk(datasets, capital, risk_pct=2):
             for name, signal in signals(_frame(record["index"])):
                 row = simulate(record, data["expiry"], name, signal, capital, risk_pct)
                 results[name].append(dict(row, session_date=day))
+    return leaderboard(results, dates, capital, risk_pct)
+
+
+def leaderboard(results, dates, capital, risk_pct):
     missing = {name: {r["session_date"] for r in rows if r["status"] == "DATA_UNAVAILABLE"}
                for name, rows in results.items()}
     excluded = set.union(*missing.values())

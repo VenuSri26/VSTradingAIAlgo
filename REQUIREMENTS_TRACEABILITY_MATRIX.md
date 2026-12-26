@@ -801,3 +801,9 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | 28.04 | Prioritize a small number of high-value, verified integrations over unnecessary complexity. | PROJECT_AUDIT.md / PROJECT_STATUS.md | Manual review | IN_PROGRESS |
 | 28.05 | Your ultimate goal is not to create the largest trading application. | PROJECT_AUDIT.md / PROJECT_STATUS.md | Manual review | IN_PROGRESS |
 | 28.06 | Your goal is to create a reliable, explainable, measurable and risk-controlled quantitative trading system that can demonstrate whether it has a genuine trading edge. | PROJECT_AUDIT.md / PROJECT_STATUS.md | Manual review | IN_PROGRESS |
+
+## Weekly backtest extension
+
+| Requirement | Implementation | Verification | Status |
+|---|---|---|---|
+| Weekly front expiry, lower premiums, fixed 5% debit limit on INR 10,000 and 100,000 | weekly_replay.py / risk_replay.py / WEEKLY_REPLAY.md | test_weekly_replay.py and both local reports | TESTED |

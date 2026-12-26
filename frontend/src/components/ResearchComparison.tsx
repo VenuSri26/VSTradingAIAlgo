@@ -2,11 +2,11 @@ import { useState } from "react";
 import { PageCard } from "./PageCard";
 
 const columns = ["sessions", "trades", "wins", "losses", "net", "drawdown", "expectancy", "profit_factor", "double_cost_net"] as const;
-type Observation = {reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
+type Observation = {strike?: number; buy?: number; debit_reserve?: number; reason?: string; planned_risk?: number; quantity?: number; realized_r?: number;session_date: string; status: string; side?: string; regime?: {trend: string}; net_inr?: number};
 type Scores = Partial<Record<typeof columns[number] | "risk_rejected" | "net_r" | "budget_breaches", number | null>>;
 type Row = { paired?: Scores; baseline?: Scores; observations?: Observation[]; strategy: string; unresolved: string[]; common: Partial<Record<typeof columns[number], number | null>> };
 type Report = {
-  risk?: {capital: number; risk_pct: number}; purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
+  risk?: {capital: number; risk_pct: number; weekly?: boolean; debit_cap?: boolean}; purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
   quality?: {option_bars: number; missing_option_bars: number; zero_volume_bars: number; contracts: number}[];
   models?: {walk_forward_n: number; brier: {prior: number | null; logistic: number | null}};
 };
@@ -27,7 +27,7 @@ export function parseReport(text: string): Report {
     throw new Error("Choose a Strategy Lab competition JSON report.");
   }
   if (data.risk && (!Number.isFinite(data.risk.capital) || data.risk.capital <= 0 ||
-      !Number.isFinite(data.risk.risk_pct) || data.risk.risk_pct < 1 || data.risk.risk_pct > 2)) throw new Error("Invalid risk");
+      !Number.isFinite(data.risk.risk_pct) || data.risk.risk_pct < 1 || data.risk.risk_pct > (data.risk.weekly === true ? 5 : 2))) throw new Error("Invalid risk");
   for (const row of data.leaderboard) {
     if (data.risk && (!row.paired || !row.baseline || !Number.isInteger(row.paired.sessions) ||
         row.paired.sessions !== row.baseline.sessions ||
@@ -37,7 +37,7 @@ export function parseReport(text: string): Report {
         !row.observations.every((r: Observation) => typeof r.session_date === "string" &&
           /^\d{4}-\d{2}-\d{2}$/.test(r.session_date) && typeof r.status === "string" &&
           (r.reason == null || typeof r.reason === "string") &&
-          [r.planned_risk, r.quantity, r.realized_r].every(v => v == null || Number.isFinite(v)) &&
+          [r.planned_risk, r.quantity, r.realized_r, r.strike, r.buy, r.debit_reserve].every(v => v == null || Number.isFinite(v)) &&
           (r.side == null || typeof r.side === "string") &&
           (r.regime == null || typeof r.regime.trend === "string") &&
           (r.net_inr == null || Number.isFinite(r.net_inr))))) throw new Error("Invalid session");
@@ -93,9 +93,10 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     {error && <p role="alert">{error}</p>}
     {report && <>
       <p>Research only · {report.sessions} sessions · No qualified strategy</p>
+      {report.risk?.weekly && <p>Weekly NIFTY options · Historical simulation only · Nearest affordable strike from ATM outwards · Daily capital reset</p>}
       {report.risk && <p>Fixed capital ₹{format.format(report.risk.capital)} · {report.risk.risk_pct}% planned risk.
         Budget per trade <strong>₹{format.format(report.risk.capital * report.risk.risk_pct / 100)}</strong>.
-        A queued exit can exceed this amount.</p>}
+        {report.risk.debit_cap === true ? "Full premium plus estimated fees must fit this limit." : "A queued exit can exceed this amount."}</p>}
       {noFills ? <section aria-label="Backtest diagnostics">
         <strong role="status">No trades filled on the paired dates.</strong>
         <p>Risk skips mean even one lot did not fit the sizing rules. Unresolved dates lack the contract or market data needed to verify a fill. No signal means the entry rule did not trigger.</p>
@@ -132,10 +133,10 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
         </div>
         {start && end && start > end ? <p role="alert">End date precedes start date.</p> : <>
           <div className="table-scroll"><table className="data-table">
-            <thead><tr><th>Date</th><th>Preset</th><th>Status</th><th>Included</th><th>Units</th><th>Planned loss ₹</th><th>R</th><th>Side</th><th>Trend</th><th>Net ₹</th></tr></thead>
+            <thead><tr><th>Date</th><th>Preset</th><th>Status</th><th>Included</th><th>Units</th>{report.risk?.weekly && <><th>Strike</th><th>Buy ₹</th><th>Debit + fee reserve ₹</th></>}<th>Planned loss ₹</th><th>R</th><th>Side</th><th>Trend</th><th>Net ₹</th></tr></thead>
             <tbody>{sessions.map(r => <tr key={r.strategy + r.session_date}>
               <td>{r.session_date}</td><td>{r.strategy.replace(/_/g, " ")}</td><td>{r.reason ?? r.status}</td>
-              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.quantity ?? "—"}</td><td>{r.planned_risk ?? "—"}</td><td>{r.realized_r ?? "—"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>
+              <td>{r.excluded ? "No" : "Yes"}</td><td>{r.quantity ?? "—"}</td>{report.risk?.weekly && <><td>{r.strike ?? "—"}</td><td>{r.buy ?? "—"}</td><td>{r.debit_reserve ?? "—"}</td></>}<td>{r.planned_risk ?? "—"}</td><td>{r.realized_r ?? "—"}</td><td>{r.side ?? "—"}</td><td>{r.regime?.trend ?? "—"}</td>
               <td>{r.net_inr == null ? "—" : format.format(r.net_inr)}</td>
             </tr>)}</tbody>
           </table></div>
