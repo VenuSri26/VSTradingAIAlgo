@@ -7,6 +7,7 @@ permissions:
 
 jobs:
   verify:
+    name: Backend regression
     runs-on: windows-latest
     timeout-minutes: 20
     env:
