@@ -1,6 +1,6 @@
 name: Enroll ready PRs in auto-merge
 on:
-  pull_request_target:
+  pull_request:
     branches: [codex/quant-evidence-v79]
     types: [opened, reopened, ready_for_review, edited]
 
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   enroll:
-    # Only base-branch code runs here. Never check out or execute PR content.
+    # Use only event metadata and API reads. Never check out or execute PR content.
     if: >-
       github.event.pull_request.head.repo.id == github.event.repository.id &&
       !github.event.pull_request.draft &&
