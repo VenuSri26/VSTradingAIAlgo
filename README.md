@@ -10,6 +10,8 @@ See [fixed-budget backtests and historical data sources](RISK_REPLAY.md) for the
 
 [Bollinger holdout, September–December 2025](BAND_HOLDOUT.md)
 
+[RSI extension across weekly expiries and costs](RSI_EXTENSION.md)
+
 ## Quick start
 
 ```bash

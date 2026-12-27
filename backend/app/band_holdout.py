@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from app import band_stress
 from app.market_time import IST
 from app.research_regime import describe
 from app.risk_replay import leaderboard
@@ -63,7 +64,7 @@ def variants(index, chain, expiry, capital):
     return rows
 
 
-def run(folder):
+def run(folder, extension=False):
     digests, duplicates = {}, {}
 
     def load(name, start, end):
@@ -74,18 +75,23 @@ def run(folder):
         duplicates[name] = int(sample.duplicated().sum())
         return candles(sample.drop_duplicates(), None if name == "NIFTY" else name, lot=LOT)
 
-    first = pd.Timestamp("2025-09-01", tz=IST)
-    index = load("NIFTY", first, pd.Timestamp("2025-12-23", tz=IST))
-    books = {capital: {CONTROL + "_" + key: [] for key in GATES} for capital in (10000, 100000)}
+    suffixes = band_stress.EXPIRIES if extension else EXPIRIES
+    first = pd.Timestamp("2025-01-01" if extension else "2025-09-01", tz=IST)
+    gates = {k: GATES[k] for k in ("base", "rsi")} if extension else GATES
+    index = load("NIFTY", first, pd.Timestamp("2025-" + suffixes[-1], tz=IST))
+    books = {capital: {CONTROL + "_" + key: [] for key in gates} for capital in (10000, 100000)}
     dates = set()
-    for suffix in EXPIRIES:
+    for suffix in suffixes:
         expiry = "2025-" + suffix
         end = pd.Timestamp(expiry, tz=IST)
         start = max(first, end - pd.Timedelta(days=6))
+        # Shifted Wednesday expiries start after the previous Thursday.
+        if extension and suffix in ("04-09", "04-30"):
+            start += pd.Timedelta(days=1)
         options = load(expiry, start, end)
         for day in pd.bdate_range(start, end):
             key = day.date().isoformat()
-            if key in ("2025-10-02", "2025-11-05"):
+            if key in ("2025-10-02", "2025-11-05") or key in band_stress.HOLIDAYS:
                 continue
             if key in dates:
                 raise ValueError("Overlapping expiries")
@@ -95,6 +101,10 @@ def run(folder):
             chain = dict(iter(subset.groupby(["option_type", "strike"])))
             for capital, book in books.items():
                 for name, row in variants(frame, chain, expiry, capital).items():
+                    if name not in gates:
+                        continue
+                    if extension:
+                        row["contract_expiry"] = expiry
                     if row.get("debit_reserve", 0) > .05 * capital or row.get("net_inr", 0) < -.05 * capital:
                         raise ValueError("Budget breach")
                     book[CONTROL + "_" + name].append(dict(row, session_date=key, expiry_day=key == expiry))
@@ -102,18 +112,22 @@ def run(folder):
         report = leaderboard(book, dates, capital, 5, shared_control=CONTROL + "_base")
         report["risk"].update(weekly=True, debit_cap=True, lot_size=LOT)
         report.update(study="band_2025", screens=POLICY, source_sha256=digests,
-                      exact_duplicates_removed=duplicates, gates=GATES,
+                      exact_duplicates_removed=duplicates, gates=gates,
                       source="https://huggingface.co/datasets/thetrademarkk/india-index-options-1m",
                       license="CC BY-NC 4.0, educational use")
+        if extension:
+            report["study"] = "rsi_early_2025"
+            report["diagnostics"] = band_stress.diagnostics(report)
         yield capital, report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--rsi-extension", action="store_true")
     parser.add_argument("--prefix", type=Path, required=True)
     args = parser.parse_args()
-    for capital, report in run(args.folder):
+    for capital, report in run(args.folder, args.rsi_extension):
         with Path(f"{args.prefix}-{capital}.json").open("x", encoding="utf8") as out:
             json.dump(report, out, indent=2, allow_nan=False)
         print(capital, report["sessions"], report["excluded"], report["exact_duplicates_removed"])

@@ -809,3 +809,4 @@ IDs follow the numbered brief. Paths are relative to backend/app or backend/test
 | Weekly front expiry, lower premiums, fixed 5% debit limit on INR 10,000 and 100,000 | weekly_replay.py / risk_replay.py / WEEKLY_REPLAY.md | test_weekly_replay.py and both local reports | TESTED |
 | Channel breakout, EMA pullback, band reentry, cost and volume vetoes and paired controls | weekly_filters.py / weekly_replay.py / risk_replay.py / FILTER_STUDY.md | test_weekly_filters.py and six local reports | TESTED |
 | Previously unseen weekly band reentry, regime, RSI, volatility and combined | band_holdout.py / BAND_HOLDOUT.md | test_band_holdout.py and two reproducible JSON reports | TESTED |
+| Additional RSI sample, expiry clusters, regimes and fixed-fill cost sensitivity | band_holdout.py / band_stress.py / RSI_EXTENSION.md | test_band_holdout.py and two report renders | TESTED |

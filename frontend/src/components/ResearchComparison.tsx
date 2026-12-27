@@ -6,7 +6,9 @@ type Observation = {rsi?: number; prior_rsi?: number; cost_pct?: number; prior_m
 type Scores = Partial<Record<typeof columns[number] | "filtered" | "risk_rejected" | "net_r" | "budget_breaches", number | null>>;
 type Row = { control?: string;  paired?: Scores; baseline?: Scores; observations?: Observation[]; strategy: string; unresolved: string[]; common: Partial<Record<typeof columns[number], number | null>> };
 type Report = {
-  study?: "band_2025";
+  study?: "band_2025" | "rsi_early_2025";
+  diagnostics?: Record<"trend" | "volatility" | "days_to_expiry" | "expiry" | "month",
+    Record<string, Record<"trades" | "wins" | "net" | "stress_150" | "stress_200" | "sessions", number>>>;
   filters?: {period: string; max_cost_pct: number; minimum_volume_multiple: number; prior_bars: number};
   risk?: {capital: number; risk_pct: number; weekly?: boolean; debit_cap?: boolean}; purpose: string; sessions: number; excluded: string[]; leaderboard: Row[];
   quality?: {option_bars: number; missing_option_bars: number; zero_volume_bars: number; contracts: number}[];
@@ -16,12 +18,21 @@ const format = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
 export function parseReport(text: string): Report {
   const data = JSON.parse(text);
-  const band = data?.study === "band_2025";
+  const extension = data?.study === "rsi_early_2025";
+  const band = data?.study === "band_2025" || extension;
+  if (extension) {
+    for (const key of ["trend","volatility","days_to_expiry","expiry","month"]) {
+      const groups = data.diagnostics?.[key];
+      if (!groups || typeof groups !== "object" || !Object.values(groups).every(v =>
+        v && typeof v === "object" && ["trades","wins","net","stress_150","stress_200","sessions"]
+          .every(k => Number.isFinite((v as Record<string,number>)[k])))) throw new Error("Invalid RSI summary");
+    }
+  }
   if (band && (!data.risk?.weekly || !data.risk.debit_cap || data.risk.risk_pct !== 5 ||
       !Array.isArray(data.leaderboard) || !data.leaderboard.every((row: Row) =>
         /^nifty_band_reentry_(base|regime|volatility|rsi|combined)$/.test(row.strategy) &&
         row.control === "nifty_band_reentry_base") ||
-      !data.leaderboard.some((r: Row) => r.strategy === "nifty_band_reentry_combined"))) throw new Error("Invalid band study");
+      !data.leaderboard.some((r: Row) => r.strategy === (extension ? "nifty_band_reentry_rsi" : "nifty_band_reentry_combined")))) throw new Error("Invalid band study");
   if (data?.purpose !== "RESEARCH_ONLY" || data.decision !== "NO_TRADE" ||
       data.qualification !== "NO QUALIFIED STRATEGY" || !Number.isInteger(data.sessions) || data.sessions < 0
       || !Array.isArray(data.excluded) || data.excluded.length > data.sessions || !data.excluded.every((d: unknown) => typeof d === "string")
@@ -87,7 +98,7 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     [row.strategy, ...columns.map(k => scores(row)[k]), row.unresolved.length, report?.risk?.capital,
       report?.risk?.risk_pct, row.baseline?.net, row.paired?.net_r, row.paired?.budget_breaches, row.paired?.risk_rejected, row.paired?.filtered])]
     .map(parts => parts.join(",")).join("\n");
-  const selected = rows.find(row => row.strategy === (report?.study ? "nifty_band_reentry_combined" : report?.filters ? "nifty_opening_range_filtered" : "nifty_opening_range")) ?? rows[0];
+  const selected = rows.find(row => row.strategy === (report?.study === "rsi_early_2025" ? "nifty_band_reentry_rsi" : report?.study ? "nifty_band_reentry_combined" : report?.filters ? "nifty_opening_range_filtered" : "nifty_opening_range")) ?? rows[0];
   const stats = selected && scores(selected);
   return <>
     {stats && <div className="stat-grid" aria-label="Backtest summary">
@@ -120,7 +131,9 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
     {error && <p role="alert">{error}</p>}
     {report && <>
       <p>Research only · {report.sessions} sessions · No qualified strategy</p>
-      {report.study && <p>September–December 2025 · Bollinger reentry · 75 units per lot.
+      {report.study === "rsi_early_2025" && <p>January–August 2025 · 75 units per lot · Both rows use cost and volume screens.
+        RSI must rise from 40 or lower for calls or fall from 60 or higher for puts. Regimes describe conditions at the signal.</p>}
+      {report.study === "band_2025" && <p>September–December 2025 · Bollinger reentry · 75 units per lot.
         All rows retain the cost and volume checks. Combined requires a sideways or weak trend,
         a 14-period RSI reversal from ≤40 for calls or ≥60 for puts, and normal realized volatility.</p>}
       {report.filters && <p>Filtered entries · {report.filters.period === "jan-may" ? "January–May" : report.filters.period === "jan-mar" ? "January–March" : "April–May"} 2026 ·
@@ -159,6 +172,18 @@ export function ResearchComparison({initialReport}: {initialReport?: Report} = {
       </>}
       {report.risk && !report.filters && <p>Paired dates are sessions with known outcomes for both the preset and {report.filters ? "its own unfiltered rule" : "baseline"}, including skips. Compare within each row only.</p>}
       {report.quality && <p>Archive coverage · {report.quality.reduce((s,q) => s+q.contracts,0)} contract sessions · {report.quality.reduce((s,q) => s+q.option_bars,0)} bars · {report.quality.reduce((s,q) => s+q.missing_option_bars,0)} missing within saved contracts · {report.quality.reduce((s,q) => s+q.zero_volume_bars,0)} zero volume</p>}
+      {report.study === "rsi_early_2025" && report.diagnostics && selected.strategy === "nifty_band_reentry_rsi" &&
+        <details open><summary>RSI results by regime, expiry and cost</summary>
+          <p>Same fills with scaled fees and slippage. Each table covers the same sample. A dash means no trades.</p>
+          {(["days_to_expiry","volatility","trend","month","expiry"] as const).map(key =>
+            <details key={key} open={key === "days_to_expiry"}><summary>{key.replace(/_/g," ")}</summary>
+              <div className="table-scroll"><table className="data-table">
+                <thead><tr><th>Group</th><th>Dates</th><th>Trades</th><th>Wins</th><th>Net ₹</th><th>1.5× ₹</th><th>2× ₹</th></tr></thead>
+                <tbody>{Object.entries(report.diagnostics![key]).map(([group, v]) =>
+                  <tr key={group}><td>{group}</td><td>{v.sessions}</td><td>{v.trades}</td><td>{v.wins}</td>
+                    {[v.net, v.stress_150, v.stress_200].map((n,i) => <td key={i}>{v.trades ? format.format(n) : "—"}</td>)}</tr>)}</tbody>
+              </table></div></details>)}
+        </details>}
       {rows.some(r => r.observations) && <details><summary>Inspect backtest sessions</summary>
         <p>Date filters apply to the session list and JSON export only. Regimes are rule estimates.</p>
         <div className="strategy-input-controls">
