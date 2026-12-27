@@ -2,7 +2,7 @@
 
 See [agent guidance](AGENTS.md), [Kite transport and CI](KITE_TRANSPORT.md) and the [paper desk](PAPER_DESK.md).
 
-**Contributing** — Create a topic branch from `codex/quant-evidence-v79` and open a pull request against it. Keep the branch up to date and wait for all seven required GitHub Actions checks to pass on the latest revision before merging.
+**Contributing** — Open a draft against `codex/quant-evidence-v79` while work is in progress. Ready PRs from this repository automatically request squash merge when opened, reopened, marked ready or retargeted to this branch. Keep the branch up to date. GitHub waits for all seven required checks. Forks require manual enrollment. To hold a PR, disable auto-merge in GitHub or keep it in draft.
 
 For the isolated V7.9 paper research branch, start with [status](PROJECT_STATUS.md), [offline validation and local usage](QUANT_REPORT.md), [architecture](CURRENT_ARCHITECTURE.md) and [requirement coverage](REQUIREMENTS_TRACEABILITY_MATRIX.md). Live execution is disabled. The following legacy instructions predate these controls. Do not enable broker submission or deploy this research build.
 
