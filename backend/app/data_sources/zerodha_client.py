@@ -1,5 +1,5 @@
 """
-ZerodhaDataSource — real broker integration via the official `kiteconnect` SDK.
+ZerodhaDataSource — real broker integration via the Kite Connect v3 HTTP API.
 
 This is the ONLY class permitted to run when TRADING_MODE=live (enforced in
 config.py). It never fabricates data: every method either returns a genuine
@@ -7,7 +7,7 @@ value from Kite, or raises DataUnavailable, which the pipeline/agents must
 propagate as NOT_AVAILABLE / STALE / DATA_ERROR (never a guessed number).
 
 SETUP (do this on your machine, not here):
-    pip install kiteconnect
+    pip install -r requirements.lock
     Set KITE_API_KEY, KITE_API_SECRET in your canonical .env (see .env.example)
     Generate KITE_ACCESS_TOKEN daily via the login flow (token expires daily —
     this is exactly the class of bug described in spec section 28; this class
@@ -41,12 +41,7 @@ def _exchange_timestamp_iso(value) -> str | None:
 
 class ZerodhaDataSource(DataSource):
     def __init__(self, api_key: str, access_token: str, cache_ttl_sec: float = 1.5):
-        try:
-            from kiteconnect import KiteConnect
-        except ImportError as e:
-            raise RuntimeError(
-                "kiteconnect SDK not installed. Run: pip install kiteconnect --break-system-packages"
-            ) from e
+        from app.kite_reads import KiteConnect
 
         self._kite = KiteConnect(api_key=api_key)
         self._kite.set_access_token(access_token)

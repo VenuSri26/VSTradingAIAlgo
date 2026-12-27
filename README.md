@@ -1,5 +1,7 @@
 # VSTradingAI — Nifty50 AI Trading Dashboard
 
+See [agent guidance](AGENTS.md), [Kite transport and CI](KITE_TRANSPORT.md) and the [paper desk](PAPER_DESK.md).
+
 For the isolated V7.9 paper research branch, start with [status](PROJECT_STATUS.md), [offline validation and local usage](QUANT_REPORT.md), [architecture](CURRENT_ARCHITECTURE.md) and [requirement coverage](REQUIREMENTS_TRACEABILITY_MATRIX.md). Live execution is disabled. The following legacy instructions predate these controls. Do not enable broker submission or deploy this research build.
 
 See [fixed-budget backtests and historical data sources](RISK_REPLAY.md) for the new offline comparison.

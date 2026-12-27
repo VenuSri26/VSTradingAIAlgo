@@ -1,0 +1,33 @@
+name: Frontend validation
+on: [push, pull_request, workflow_dispatch]
+
+# Only the ephemeral job token is scoped here. No repository settings are changed.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TRADING_MODE: mock
+      LIVE_ORDERS_ENABLED: "false"
+      NOTIFICATION_DISPATCH_ENABLED: "false"
+      KITE_WEBSOCKET_REQUESTED: "false"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npm run test:research
+        working-directory: frontend
+      - run: ./scripts/build_local_ui.ps1
+        shell: pwsh

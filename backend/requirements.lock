@@ -1,12 +1,12 @@
-# Reproducible pinned dependency set for VSTradingAI 7.8.4.
-# Install with: pip install -r requirements.lock
-fastapi==0.141.1
+# Python 3.11, direct dependencies for the paper-only backend.
+fastapi==0.168.5
 uvicorn[standard]==0.30.6
 pydantic==2.9.2
 pandas==2.2.3
 numpy==2.1.1
 scipy==1.14.1
-kiteconnect==5.2.2
-python-dotenv==1.2.2
-pytest==9.0.3
+websockets==17.4
+pywin32==312; sys_platform == "win32"
+python-dotenv==1.2.5
+pytest==9.2.0
 httpx==0.27.2

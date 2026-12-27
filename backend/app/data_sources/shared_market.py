@@ -158,7 +158,7 @@ class SharedMarket(ZerodhaDataSource):
                     return
                 factory = self.factory
                 if factory is None:
-                    from kiteconnect import KiteConnect
+                    from app.kite_reads import KiteConnect
                     factory = KiteConnect
                 self._kite = MarketReads(factory(api_key=pair[0], access_token=pair[1], timeout=6))
                 self.generation = stamp

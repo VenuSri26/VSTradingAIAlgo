@@ -69,8 +69,8 @@ def test_refresh_token_saves_verified_token_without_returning_it(tmp_path, monke
         def set_access_token(self, token): self.token = token
         def profile(self): return {"user_id": "AB1234"}
 
-    import kiteconnect
-    monkeypatch.setattr(kiteconnect, "KiteConnect", KiteStub)
+    from app import kite_reads
+    monkeypatch.setattr(kite_reads, "KiteConnect", KiteStub)
     monkeypatch.setattr(settings, "kite_api_key", "key")
     monkeypatch.setattr(settings, "kite_api_secret", "secret")
     monkeypatch.setattr(settings, "live_orders_enabled", False)

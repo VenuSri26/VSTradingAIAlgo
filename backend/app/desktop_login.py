@@ -47,7 +47,7 @@ class Vault:
 
 
 def exchange(key, secret, request_token):
-    from kiteconnect import KiteConnect
+    from app.kite_reads import KiteConnect
     kite = KiteConnect(api_key=key, timeout=10)
     result = kite.generate_session(request_token, api_secret=secret)
     if not result.get("access_token") or result.get("api_key", key) != key:

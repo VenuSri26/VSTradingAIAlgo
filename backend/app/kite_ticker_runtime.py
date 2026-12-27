@@ -122,7 +122,7 @@ class KiteTickerRuntime:
         return self.status()
 
     def _default_factory(self, api_key: str, access_token: str):
-        from kiteconnect import KiteTicker
+        from app.kite_socket import KiteTicker
         return KiteTicker(api_key, access_token, reconnect=False)
 
     @staticmethod

@@ -1,0 +1,31 @@
+name: Kite and desktop contracts
+on: [push, pull_request, workflow_dispatch]
+
+# Only the ephemeral job token is scoped here. No repository settings are changed.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TRADING_MODE: mock
+      LIVE_ORDERS_ENABLED: "false"
+      NOTIFICATION_DISPATCH_ENABLED: "false"
+      KITE_WEBSOCKET_REQUESTED: "false"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.lock
+      - name: Isolate paper ledger
+        shell: bash
+        run: echo "SQLITE_DB_PATH=$RUNNER_TEMP/paper.db" >> "$GITHUB_ENV"
+      - run: python -m pytest -q tests/test_kite_transport.py tests/test_desktop_login.py tests/test_shared_market.py tests/test_desktop_analysis.py tests/test_v782_setup_ui.py
+        working-directory: backend

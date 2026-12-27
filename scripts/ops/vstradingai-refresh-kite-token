@@ -44,7 +44,9 @@ from urllib.parse import parse_qs, urlparse
 
 from dotenv import dotenv_values, set_key
 
-from kiteconnect import KiteConnect
+import sys
+sys.path.insert(0, "/opt/vstradingai/current/backend")
+from app.kite_reads import KiteConnect
 
 
 

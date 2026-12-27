@@ -9,3 +9,5 @@ The ZIP excludes virtual environments, `node_modules`, Python/test caches, local
 AWS entry points: `scripts/deploy_v790_aws.sh` performs guarded install/test/switch/rollback; `scripts/verify_v790_aws.sh` performs read-only post-deployment verification.
 
 Known blocker: Zerodha Kite Connect 5.2.2 transitively pins vulnerable Autobahn 19.11.2. V7.9 readiness therefore requires `KITE_WEBSOCKET_REQUESTED=false`.
+
+The [later desktop transport](KITE_TRANSPORT.md) removes that SDK dependency. The original release restriction remains in effect for older builds.

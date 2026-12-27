@@ -3,7 +3,6 @@ import asyncio
 from contextlib import closing
 from datetime import datetime, timedelta
 import json
-import logging
 from threading import RLock
 from time import monotonic
 
@@ -50,7 +49,6 @@ class Stream:
                 stamp=t.get("exchange_timestamp")
                 if token not in self.contracts or not isinstance(stamp,datetime):
                     continue
-                # KiteTicker supplies system-local naive datetime.fromtimestamp values.
                 stamp=stamp.astimezone(IST).isoformat()
                 if self.ticks.get(str(token),{}).get("stamp","")>stamp:
                     continue
@@ -67,12 +65,10 @@ class Stream:
             self.connected=False
             self.ticks.clear()
         if ws:
-            from twisted.internet import reactor
-            reactor.callFromThread(ws.close)
+            ws.close()
 
     def sync(self,chain,active):
-        from kiteconnect import KiteTicker
-        from twisted.internet import reactor
+        from app.kite_socket import KiteTicker
         generation=self.vault.path.stat().st_mtime_ns
         atm=chain["atm"]
         contracts={token:dict(symbol=name) for name,token in self.c["watchlist"].items()}
@@ -94,14 +90,11 @@ class Stream:
                 if self.connected and old!=set(contracts):
                     self.ticks={k:v for k,v in self.ticks.items() if int(k) in contracts}
                     ws=self.ws
-                    def resubscribe():
-                        if ws is self.ws:
-                            removed=list(old-set(contracts))
-                            if removed:
-                                ws.unsubscribe(removed)
-                            ws.subscribe(list(contracts))
-                            ws.set_mode(ws.MODE_FULL,list(contracts))
-                    reactor.callFromThread(resubscribe)
+                    removed=list(old-set(contracts))
+                    if removed:
+                        ws.unsubscribe(removed)
+                    ws.subscribe(list(contracts))
+                    ws.set_mode(ws.MODE_FULL,list(contracts))
                 return
             if monotonic()<self.retry:
                 return
@@ -109,18 +102,14 @@ class Stream:
             pair=self.vault.session(None)
             if not pair:
                 return
-            logging.getLogger("kiteconnect.ticker").disabled=True
-            ws=KiteTicker(*pair,debug=False,reconnect=True)
+            ws=KiteTicker(*pair,reconnect=True)
             ws.on_connect=self.opened
             ws.on_ticks=self.receive
             ws.on_error=ws.on_close=ws.on_noreconnect=self.disconnected
             self.ws=ws
             self.generation=generation
             self.last=monotonic()
-            if reactor.running:
-                reactor.callFromThread(ws.connect,threaded=True)
-            else:
-                ws.connect(threaded=True)
+            ws.connect(threaded=True)
 
 
 def deliver(desk,sender,now):

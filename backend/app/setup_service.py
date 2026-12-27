@@ -123,7 +123,7 @@ def save_preferences(*, minimum_confidence: int, capital: float,
 def kite_login_url() -> str:
     if not settings.kite_api_key:
         raise ValueError("KITE_API_KEY is not configured on the server")
-    from kiteconnect import KiteConnect
+    from app.kite_reads import KiteConnect
     return KiteConnect(api_key=settings.kite_api_key, timeout=15).login_url()
 
 
@@ -135,7 +135,7 @@ def refresh_kite_token(redirect_url: str, *, path: Path | None = None) -> dict:
     token = parse_qs(urlparse(redirect_url).query).get("request_token", [""])[0].strip()
     if not token:
         raise ValueError("request_token was not found in the redirect URL")
-    from kiteconnect import KiteConnect
+    from app.kite_reads import KiteConnect
     kite = KiteConnect(api_key=settings.kite_api_key, timeout=15)
     session = kite.generate_session(token, api_secret=settings.kite_api_secret)
     access_token = str(session.get("access_token") or "").strip()
