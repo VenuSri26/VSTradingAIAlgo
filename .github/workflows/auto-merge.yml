@@ -1,0 +1,42 @@
+name: Enroll ready PRs in auto-merge
+on:
+  pull_request_target:
+    branches: [codex/quant-evidence-v79]
+    types: [opened, reopened, ready_for_review, edited]
+
+permissions: {}
+
+jobs:
+  enroll:
+    # Only base-branch code runs here. Never check out or execute PR content.
+    if: >-
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      !github.event.pull_request.draft &&
+      !github.event.pull_request.auto_merge &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Request squash auto-merge under existing branch protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Ignore stale events, existing enrollment and branches without protection.
+          gh api "repos/$GH_REPO/branches/codex%2Fquant-evidence-v79" --jq .protected | grep -qx true
+          current=$(gh api "repos/$GH_REPO/pulls/$PR")
+          if ! jq -e --arg sha "$HEAD_SHA" '
+            .state == "open" and .draft == false and .auto_merge == null and
+            .head.repo.id == .base.repo.id and .head.sha == $sha and
+            .base.ref == "codex/quant-evidence-v79"
+          ' <<< "$current" >/dev/null; then
+            echo "PR no longer eligible for this event."
+            exit 0
+          fi
+          gh pr merge "$PR" --auto --squash --match-head-commit "$HEAD_SHA"
