@@ -143,6 +143,9 @@ class NotificationDelivery:
     def _send_webhook(self, row: dict[str, Any]) -> None:
         payload = json.dumps({k: row[k] for k in ("code", "severity", "message", "action", "metadata")}).encode()
         req = request.Request(self.webhook_url, data=payload, method="POST", headers={"Content-Type": "application/json"})
+        event_id = row.get("metadata", {}).get("event_id")
+        if event_id:
+            req.add_header("Idempotency-Key", str(event_id))
         with request.urlopen(req, timeout=self.timeout_sec) as response:  # noqa: S310 - admin configured endpoint
             if not 200 <= int(response.status) < 300:
                 raise RuntimeError(f"webhook returned HTTP {response.status}")

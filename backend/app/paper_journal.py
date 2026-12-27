@@ -58,7 +58,7 @@ def journal_rows(trading_day: str | None = None, limit: int = 200) -> list[dict[
             "status": trade["status"],
             "gross_pnl": trade.get("gross_pnl"),
             "estimated_costs": trade.get("estimated_costs"),
-            "cost_model_version": COST_MODEL_VERSION,
+            "cost_model_version": cost_breakdown["model_version"] if cost_breakdown else COST_MODEL_VERSION,
             "cost_breakdown": cost_breakdown,
             "net_pnl": trade.get("net_pnl"),
             "exit_reason": trade.get("exit_reason"),

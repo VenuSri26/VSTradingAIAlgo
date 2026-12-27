@@ -1,3 +1,6 @@
+import PaperDeskPanel from "./PaperDeskPanel";
+import AnalysisDesk from "./AnalysisDesk";
+import HistoricalPaper from "./HistoricalPaper";
 import { useCallback, useEffect, useState } from "react";
 import { PageCard, StatTile } from "../components/PageCard";
 import { api } from "../services/api";
@@ -29,6 +32,13 @@ function pipelineEvidence(run: {details?: Record<string, unknown>}) {
 }
 
 export function PaperAutomationPage() {
+  if (import.meta.env.MODE === "desktop") {
+    return <div className="page-stack"><PaperDeskPanel /><AnalysisDesk /><HistoricalPaper /></div>;
+  }
+  return <ServerAutomation />;
+}
+
+function ServerAutomation() {
   const [automation, setAutomation] = useState<PaperAutomationStatus | null>(null);
   const [monitor, setMonitor] = useState<PaperMonitorStatus | null>(null);
   const [health, setHealth] = useState<ZerodhaHealth | null>(null);
@@ -64,12 +74,13 @@ export function PaperAutomationPage() {
   const ready = automation?.running && automation.enabled && monitor?.running;
 
   return <div className="page-stack">
+
     {error ? <div className="error-box">Dashboard refresh failed: {error}</div> : null}
 
     <section className={`automation-banner ${ready ? "ready" : "blocked"}`}>
       <div>
-        <span className="eyebrow">V7.9 CERTIFIED PAPER PIPELINE</span>
-        <h2>{ready ? "System is monitoring automatically" : "Automation needs attention"}</h2>
+        <span className="eyebrow">Live-feed paper automation</span>
+        <h2>{ready ? "System is monitoring automatically" : "Live-feed automation inactive"}</h2>
         <p className={stateTone(automation?.last_action)}>
           {automation?.last_action ?? "LOADING"}{automation?.last_reason ? ` — ${automation.last_reason}` : ""}
         </p>

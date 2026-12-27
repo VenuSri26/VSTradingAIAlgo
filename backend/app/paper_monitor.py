@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from app import store
 from app.config import settings
+from app.paper_clock import now as paper_now
 from app.observability import record_alert
 
 logger = logging.getLogger("vstradingai.paper_monitor")
@@ -43,13 +44,13 @@ _lock = threading.RLock()
 def _write_notification(event: dict[str, Any]) -> None:
     path = Path(settings.paper_notification_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"timestamp": datetime.now(timezone.utc).isoformat(), **event}
+    payload = {"timestamp": paper_now(timezone.utc).isoformat(), **event}
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(payload, default=str, separators=(",", ":")) + "\n")
 
 
 def _is_eod(now: datetime | None = None) -> bool:
-    local_now = now or datetime.now(timezone.utc)
+    local_now = now or paper_now(timezone.utc)
     if local_now.tzinfo is None:
         # Preserve compatibility for callers supplying an explicit local wall
         # clock while ensuring production's aware UTC timestamps are converted.
@@ -114,11 +115,11 @@ def _close_if_required(trade: dict[str, Any], current_price: float, force_eod: b
 
 
 def monitor_once(data_source: Any, now: datetime | None = None) -> dict[str, Any]:
-    now = now or datetime.now(timezone.utc)
+    now = now or paper_now(timezone.utc)
     trade = store.get_open_paper_trade()
     with _lock:
         _state.iterations += 1
-        _state.last_checked_at = datetime.now(timezone.utc).isoformat()
+        _state.last_checked_at = paper_now(timezone.utc).isoformat()
         _state.active_trade_id = trade["id"] if trade else None
     if not trade:
         with _lock:

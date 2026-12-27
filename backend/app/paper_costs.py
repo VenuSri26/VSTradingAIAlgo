@@ -6,10 +6,25 @@ every component visible and versioned so paper results can be reproduced.
 from __future__ import annotations
 
 from typing import Any
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from app.config import settings
 
 COST_MODEL_VERSION = "INDIA_OPTIONS_V1"
+
+
+_weekly = ContextVar("weekly_paper_fees", default=False)
+
+
+@contextmanager
+def weekly_paper_fees():
+    """Keep replay sizing, risk checks, journal and exits on the same fee schedule."""
+    token = _weekly.set(True)
+    try:
+        yield
+    finally:
+        _weekly.reset(token)
 
 
 def option_trade_costs(entry_price: float, exit_price: float, quantity: int) -> dict[str, Any]:
@@ -17,6 +32,11 @@ def option_trade_costs(entry_price: float, exit_price: float, quantity: int) -> 
         raise ValueError("prices and quantity must be positive")
     buy_turnover = float(entry_price) * int(quantity)
     sell_turnover = float(exit_price) * int(quantity)
+    if _weekly.get():
+        from app.option_opening_range import _fees
+        fees = _fees(entry_price, exit_price, quantity)
+        return dict(model_version="WEEKLY_ORB_V1", buy_turnover=round(buy_turnover, 2),
+                    sell_turnover=round(sell_turnover, 2), total=round(sum(fees.values()), 2), **fees)
     turnover = buy_turnover + sell_turnover
     brokerage = min(settings.paper_brokerage_per_order, buy_turnover * settings.paper_brokerage_rate) + min(
         settings.paper_brokerage_per_order, sell_turnover * settings.paper_brokerage_rate

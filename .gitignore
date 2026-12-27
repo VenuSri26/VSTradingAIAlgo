@@ -43,3 +43,12 @@ backend/data/competition-*.json
 backend/data/*holdout-input.json
 
 backend/data/weekly-hf/
+
+# Local operator audit scratch data and private logs
+/.operator-audit/
+/.desktop/
+*.dpapi
+paper.json
+*.sqlite3
+*.db-wal
+*.db-shm

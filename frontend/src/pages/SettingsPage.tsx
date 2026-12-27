@@ -5,7 +5,13 @@ import type { SetupConfiguration } from "../types/operations";
 
 type FormState = { minimum_confidence:number; capital:number; profit_withdrawal_threshold:number; default_stop_loss_pct:number };
 
+import { DesktopKite } from "./DesktopKite";
+
 export function SettingsPage() {
+  return import.meta.env.MODE === "desktop" ? <DesktopKite /> : <ServerSettings />;
+}
+
+function ServerSettings() {
   const [status,setStatus]=useState<SetupConfiguration|null>(null);
   const [form,setForm]=useState<FormState>({minimum_confidence:85,capital:10000,profit_withdrawal_threshold:100000,default_stop_loss_pct:20});
   const [adminToken,setAdminToken]=useState(()=>sessionStorage.getItem("admin_token")||"");

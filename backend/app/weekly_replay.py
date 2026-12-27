@@ -46,7 +46,7 @@ def candles(raw, expiry=None, *, lot=LOT):
     return bars[bars.minutes == 3].drop(columns="minutes").reset_index().set_index("bar").sort_index()
 
 
-def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, filtered=False, *, lot=LOT):
+def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, filtered=False, *, lot=LOT, max_lots=None):
     if signal is None:
         return dict(status="NO_SIGNAL")
     entry = pd.Timestamp(signal["confirmed_at"]).tz_convert(IST)
@@ -64,7 +64,7 @@ def weekly_trade(chain, expiry, name, signal, capital, risk, debit_cap=True, fil
             incomplete = True
             continue
         premium = float(option.at[prior, "close"])
-        order = plan(premium, TICK, lot, capital, risk, weekly=True, debit_cap=debit_cap)
+        order = plan(premium, TICK, lot, capital, risk, weekly=True, debit_cap=debit_cap, max_lots=max_lots)
         if not order:
             continue
         # Freeze the strike and upper size before observing the next open.

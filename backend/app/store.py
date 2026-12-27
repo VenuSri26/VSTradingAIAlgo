@@ -19,6 +19,7 @@ from dataclasses import dataclass, asdict
 from typing import Optional
 
 from app.config import settings
+from app.paper_clock import now as paper_now
 from app.migrations import apply_migrations
 
 DB_PATH = os.getenv("SQLITE_DB_PATH", os.path.join(os.path.dirname(settings.audit_log_path) or ".", "vstradingai.db"))
@@ -128,8 +129,31 @@ INSERT OR IGNORE INTO risk_state(id, kill_switch, reason, updated_at) VALUES (1,
 """
 
 
+from contextvars import ContextVar
+
+_replay_db = ContextVar("historical_connection", default=None)
+
+
+@contextmanager
+def historical_connection():
+    """Reuse one migrated connection in the single-threaded replay worker."""
+    if settings.trading_mode != "mock" or settings.live_orders_enabled:
+        raise RuntimeError("Only available in offline simulations")
+    with _conn() as db:
+        token = _replay_db.set(db)
+        try:
+            yield
+        finally:
+            _replay_db.reset(token)
+
+
 @contextmanager
 def _conn():
+    replay = _replay_db.get()
+    if replay is not None:
+        with replay:
+            yield replay
+        return
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -145,7 +169,7 @@ def _conn():
 
 
 def _today() -> str:
-    return datetime.now(ZoneInfo(settings.app_timezone)).date().isoformat()
+    return paper_now(ZoneInfo(settings.app_timezone)).date().isoformat()
 
 
 def get_or_create_session_row(trading_day: str | None = None) -> sqlite3.Row:
@@ -209,7 +233,7 @@ def open_position(option_type: str, strike: int, quantity: int, entry_price: flo
                  stop_loss, target_1, target_2, opened_at, status)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')""",
             (trading_day, option_type, strike, quantity, entry_price, stop_loss, target_1, target_2,
-             datetime.now(timezone.utc).isoformat()),
+             paper_now(timezone.utc).isoformat()),
         )
         return cur.lastrowid
 
@@ -229,7 +253,7 @@ def close_position(position_id: int, close_price: float, status: str) -> Optiona
         pnl = (close_price - d["entry_price"]) * d["quantity"]
         conn.execute(
             "UPDATE positions SET closed_at = ?, close_price = ?, status = ?, pnl = ? WHERE id = ?",
-            (datetime.now(timezone.utc).isoformat(), close_price, status, pnl, position_id),
+            (paper_now(timezone.utc).isoformat(), close_price, status, pnl, position_id),
         )
         d.update(close_price=close_price, status=status, pnl=pnl)
         return d
@@ -247,7 +271,7 @@ def create_trade_setup(signature: str, payload: dict) -> int | None:
                    alignment_score, option_type, strike, entry_low, entry_high, stop_loss, target_1,
                    target_2, risk_reward, explanation, snapshot_json)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (signature, _today(), payload.get("timestamp") or datetime.now(timezone.utc).isoformat(),
+                (signature, _today(), payload.get("timestamp") or paper_now(timezone.utc).isoformat(),
                  decision.get("decision"), decision.get("grade"), decision.get("alignment_score"),
                  plan.get("option_type"), plan.get("strike"), plan.get("entry_low"), plan.get("entry_high"),
                  plan.get("stop_loss"), plan.get("target_1"), plan.get("target_2"), plan.get("risk_reward"),
@@ -286,7 +310,7 @@ def review_trade_setup(setup_id: int, status: str, note: str | None = None) -> d
             return None
         if row["status"] != "GENERATED":
             raise ValueError(f"Setup is already {row['status']}")
-        reviewed_at = datetime.now(timezone.utc).isoformat()
+        reviewed_at = paper_now(timezone.utc).isoformat()
         conn.execute(
             "UPDATE trade_setups SET status = ?, reviewed_at = ?, review_note = ? WHERE id = ?",
             (status, reviewed_at, note, setup_id),
@@ -331,7 +355,7 @@ def open_paper_trade(setup_id: int, quantity: int, entry_price: float, slippage_
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')""",
             (setup_id, day, setup["option_type"], setup["strike"], quantity, effective_entry,
              entry_price, round(effective_entry - entry_price, 2), setup["stop_loss"],
-             setup["target_1"], setup["target_2"], datetime.now(timezone.utc).isoformat()),
+             setup["target_1"], setup["target_2"], paper_now(timezone.utc).isoformat()),
         )
         conn.execute("UPDATE trade_setups SET status = 'PAPER_OPEN' WHERE id = ?", (setup_id,))
         return cur.lastrowid
@@ -354,7 +378,7 @@ def latest_closed_paper_trade() -> dict | None:
 def record_paper_automation_run(action: str, reason: str | None = None,
                                 setup_id: int | None = None, trade_id: int | None = None,
                                 details: dict | None = None, cycle_key: str | None = None) -> int:
-    checked_at = datetime.now(timezone.utc).isoformat()
+    checked_at = paper_now(timezone.utc).isoformat()
     with _conn() as conn:
         cur = conn.execute(
             """INSERT INTO paper_automation_runs
@@ -433,7 +457,7 @@ def close_paper_trade(trade_id: int, close_price: float, status: str, estimated_
         gross = round((close_price - row["entry_price"]) * row["quantity"], 2)
         costs = round(max(0.0, estimated_costs), 2)
         net = round(gross - costs, 2)
-        closed_at = datetime.now(timezone.utc).isoformat()
+        closed_at = paper_now(timezone.utc).isoformat()
         conn.execute(
             """UPDATE paper_trades SET closed_at=?, close_price=?, status=?, gross_pnl=?,
                estimated_costs=?, net_pnl=?, exit_reason=? WHERE id=?""",
@@ -458,7 +482,7 @@ def close_paper_trade_managed(trade_id: int, close_price: float, status: str, es
         costs = round(max(0.0, estimated_costs), 2)
         gross = round(float(gross_pnl), 2)
         net = round(gross - costs, 2)
-        closed_at = datetime.now(timezone.utc).isoformat()
+        closed_at = paper_now(timezone.utc).isoformat()
         conn.execute(
             """UPDATE paper_trades SET closed_at=?, close_price=?, status=?, gross_pnl=?,
                estimated_costs=?, net_pnl=?, exit_reason=? WHERE id=?""",
@@ -475,7 +499,7 @@ def record_paper_monitor_event(trade_id: int, current_price: float | None, actio
     with _conn() as conn:
         cur = conn.execute(
             "INSERT INTO paper_monitor_events (trade_id, checked_at, current_price, action, detail) VALUES (?, ?, ?, ?, ?)",
-            (trade_id, datetime.now(timezone.utc).isoformat(), current_price, action, detail),
+            (trade_id, paper_now(timezone.utc).isoformat(), current_price, action, detail),
         )
         return cur.lastrowid
 
@@ -497,7 +521,7 @@ def get_risk_state() -> dict:
 
 
 def set_kill_switch(enabled: bool, reason: str | None = None) -> dict:
-    updated_at = datetime.now(timezone.utc).isoformat()
+    updated_at = paper_now(timezone.utc).isoformat()
     with _conn() as conn:
         conn.execute(
             "UPDATE risk_state SET kill_switch=?, reason=?, updated_at=? WHERE id=1",

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from math import isfinite
 from app.config import settings
+from app.paper_clock import now as paper_now
 from app import store
 from app.paper_costs import option_trade_costs
 
@@ -85,7 +86,7 @@ def evaluate_paper_entry(setup: dict, entry_price: float, quantity: int | None =
     capital_required = round(effective_entry * max(requested, 0), 2)
     if target - effective_entry + 1e-9 < risk_per_unit * max(2.0, settings.min_risk_reward):
         reasons.append("Setup risk/reward is below the configured minimum")
-    now = datetime.now(ZoneInfo(settings.app_timezone))
+    now = paper_now(ZoneInfo(settings.app_timezone))
     if now.weekday() >= 5:
         warnings.append("Market is closed for the weekend")
     return RiskDecision(not reasons, reasons, warnings, max_qty, requested, risk_rupees, capital_required)

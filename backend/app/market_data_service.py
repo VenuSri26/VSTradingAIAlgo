@@ -288,7 +288,7 @@ class MarketDataSupervisor:
         self._update(running=True, message="Market-data supervisor started")
         try:
             while not self._stop.is_set():
-                self.poll_once(get_data_source())
+                await asyncio.to_thread(self.poll_once, get_data_source())
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=self.poll_interval_sec)
                 except asyncio.TimeoutError:

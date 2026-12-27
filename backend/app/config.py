@@ -188,6 +188,9 @@ class Settings:
     log_json: bool = os.getenv("LOG_JSON", "true").lower() in ("1", "true", "yes", "on")
     log_file_path: str | None = os.getenv("LOG_FILE_PATH", "./data/vstradingai.jsonl")
 
+    # Only the loopback launcher injects this restricted adapter. No env override.
+    desktop_market_source: object | None = field(default=None, init=False, repr=False)
+
     def is_live(self) -> bool:
         return self.trading_mode.lower() == "live"
 
@@ -208,7 +211,14 @@ def validate(settings_obj: Settings = settings) -> list[str]:
     if settings_obj.trading_mode not in ("mock", "live"):
         problems.append(f"TRADING_MODE must be 'mock' or 'live', got '{settings_obj.trading_mode}'")
 
-    if settings_obj.is_live():
+    if getattr(settings_obj, "desktop_market_source", None) is not None:
+        from app.data_sources.shared_market import SharedMarket
+        if (not isinstance(settings_obj.desktop_market_source, SharedMarket)
+                or not settings_obj.is_live() or settings_obj.live_orders_enabled
+                or settings_obj.paper_auto_trader_enabled or settings_obj.paper_auto_monitor_enabled
+                or settings_obj.kite_websocket_requested or settings_obj.trading_report_scheduler_enabled):
+            problems.append("Desktop shared market data requires a read-only configuration")
+    elif settings_obj.is_live():
         for var in REQUIRED_LIVE_VARS:
             if not getattr(settings_obj, var.lower(), None):
                 problems.append(f"Missing required env var for live mode: {var}")

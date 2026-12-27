@@ -11,11 +11,12 @@ from typing import Any
 
 from app import store
 from app.config import settings
+from app.paper_clock import now as paper_now
 from app.paper_costs import option_trade_costs
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return paper_now(timezone.utc).isoformat()
 
 
 def ensure_management(trade: dict[str, Any]) -> dict[str, Any]:

@@ -48,6 +48,8 @@ def get_data_source():
     """Single place that decides mock vs live, per config.py canonical
     settings — never instantiated ad-hoc elsewhere."""
     global _data_source
+    if getattr(settings, "desktop_market_source", None) is not None:
+        return settings.desktop_market_source
     if _data_source is not None:
         return _data_source
     if settings.is_live():

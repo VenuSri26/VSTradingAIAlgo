@@ -27,15 +27,40 @@ const titles: Record<AppPage, { title: string; subtitle: string }> = {
 
 export function Header({ activePage }: { activePage: AppPage }) {
   const current = titles[activePage];
+  const [feed, setFeed] = useState("CHECKING");
+  const [sessionNote, setSessionNote] = useState("");
+  useEffect(() => {
+    if (import.meta.env.MODE !== "desktop") return;
+    let active = true;
+    async function update() {
+      try {
+        const response = await fetch("/_desktop/status", {cache: "no-store"});
+        const {market} = await response.json();
+        if (!active) return;
+        setFeed(market.fresh ? "FRESH" : market.reason === "SESSION_MISSING" ? "SIGN IN VIA SETUP" : market.reason || "UNAVAILABLE");
+        const notes = [];
+        if (!market.connected && market.session?.same_windows_owner === false)
+          notes.push("The local Kite session belongs to another Windows user.");
+        if (!market.connected && market.session?.past_expiry_window)
+          notes.push("Saved session is past its expected expiry.");
+        setSessionNote(notes.join(" "));
+      } catch {
+        if (active) setFeed("UNAVAILABLE");
+      }
+    }
+    void update();
+    const timer = window.setInterval(update, 5000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
   const [version, setVersion] = useState<VersionInfo | null>(null);
   useEffect(() => {
     api.getVersion().then(setVersion).catch(() => undefined);
   }, []);
   return (
     <header className="top-header">
-      <div><h1>{current.title}</h1><p>{current.subtitle}</p></div>
+      <div><h1>{current.title}</h1><p>{sessionNote || current.subtitle}</p></div>
       <div className="header-badges">
-        <span className="header-badge safe">AUTONOMOUS PAPER</span>
+        <span className={import.meta.env.MODE === "desktop" && feed !== "FRESH" ? "header-badge" : "header-badge safe"}>{import.meta.env.MODE === "desktop" ? "ZERODHA · " + feed.replace(/_/g, " ") + " · ORDERS OFF" : "AUTONOMOUS PAPER"}</span>
         <span className="header-badge">{version ? `v${version.version}` : "version loading"}</span>
         {version?.environment ? <span className="header-badge">{version.environment.toUpperCase()}</span> : null}
       </div>

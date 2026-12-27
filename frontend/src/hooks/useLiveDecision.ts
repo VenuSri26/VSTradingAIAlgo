@@ -107,7 +107,8 @@ export function useLiveDecision(): UseLiveDecisionResult {
       };
     }
 
-    connectWebSocket();
+    if (import.meta.env.MODE === 'desktop') startPolling();
+    else connectWebSocket();
 
     return () => {
       cancelled = true;
