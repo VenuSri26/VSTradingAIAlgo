@@ -25,6 +25,33 @@ const titles: Record<AppPage, { title: string; subtitle: string }> = {
   production: { title: "Production", subtitle: "Live-data, security and execution readiness" },
 };
 
+const indiaTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata", hourCycle: "h23",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+const indiaDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric",
+});
+
+function DashboardClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  return (
+    <time className="dashboard-clock" dateTime={now.toISOString()} title="Current India time from your device">
+      <strong>{indiaTime.format(now)} IST</strong>
+      <span>{indiaDate.format(now)}</span>
+    </time>
+  );
+}
+
 export function Header({ activePage }: { activePage: AppPage }) {
   const current = titles[activePage];
   const [feed, setFeed] = useState("CHECKING");
@@ -59,6 +86,7 @@ export function Header({ activePage }: { activePage: AppPage }) {
   return (
     <header className="top-header">
       <div><h1>{current.title}</h1><p>{sessionNote || current.subtitle}</p></div>
+      <DashboardClock />
       <div className="header-badges">
         <span className={import.meta.env.MODE === "desktop" && feed !== "FRESH" ? "header-badge" : "header-badge safe"}>{import.meta.env.MODE === "desktop" ? "ZERODHA · " + feed.replace(/_/g, " ") + " · ORDERS OFF" : "AUTONOMOUS PAPER"}</span>
         <span className="header-badge">{version ? `v${version.version}` : "version loading"}</span>

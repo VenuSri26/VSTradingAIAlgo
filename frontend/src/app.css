@@ -57,3 +57,17 @@ button,input,select { font:inherit; }
 .journal-tabs { display:flex; gap:8px; }
 .journal-tabs button[aria-pressed=true] { border-color:#7c6ff7; }
 .journal-row-source { display:block; color:#92929f; margin-top:3px; }
+
+.dashboard-clock { margin-left:auto; display:grid; gap:2px; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.dashboard-clock strong { font-size:16px; color:#f4f4fc; }
+.dashboard-clock span { font-size:11px; color:#b4b4c8; }
+@media (max-width:1200px) {
+  .top-header { flex-wrap:wrap; row-gap:8px; }
+  .top-header .header-badges { flex-basis:100%; justify-content:flex-start; }
+}
+@media (max-width:620px) {
+  .top-header > div:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .top-header h1 { font-size:16px; }
+  .top-header .header-badge:first-child { display:inline-block; }
+  .top-header .header-badge:not(:first-child) { display:none; }
+}
