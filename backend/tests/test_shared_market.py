@@ -40,7 +40,11 @@ def test_read_only_reuse_and_loss(tmp_path, monkeypatch):
         source.get_spot()
 
 
-def test_failed_loader_and_recovery(tmp_path, monkeypatch):
+@pytest.mark.parametrize("owner_matches", [True, None])
+def test_failed_loader_and_recovery(tmp_path, monkeypatch, owner_matches):
+    # Hosted Windows runners may create files owned by the Administrators group.
+    # The explicit mismatch path is covered by test_wrong_owner_no_sdk_and_recheck_replacement.
+    monkeypatch.setattr(feed, "cache_owner_matches", lambda _: owner_matches)
     source, cache, sdk = setup_feed(tmp_path, monkeypatch)
     loader = source.loader
     source.loader = lambda folder: None
