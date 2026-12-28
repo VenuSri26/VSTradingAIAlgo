@@ -9,6 +9,7 @@ from time import monotonic
 from app.notification_delivery import NotificationDelivery
 from app.paper_rules import IST, phase, session, policy, DEFAULTS
 from app.paper_desk import PaperDesk
+from app.shadow_desk import ShadowDesk, comparison
 
 
 class Stream:
@@ -138,6 +139,12 @@ class Runtime:
         self.home,self.feed=home,feed
         feed.bounds=lambda day: session(self.c,day)
         self.desk=PaperDesk(db,home/"journal",self.c)
+        self.shadow = None
+        self.shadow_error = None
+        try:
+            self.shadow = ShadowDesk(home, self.c)
+        except Exception as exc:
+            self.shadow_error = type(exc).__name__
         self.stream=Stream(vault,self.c)
         self.info={}
         self.cache={}
@@ -188,6 +195,9 @@ class Runtime:
             self.cache["sync"]=monotonic()+10
             with self.desk.lock:
                 active=self.desk.active("OPEN")+self.desk.active("PENDING")
+            if getattr(self, "shadow", None) is not None:
+                with self.shadow.lock:
+                    active += self.shadow.active("OPEN") + self.shadow.active("PENDING")
             self.stream.sync(self.feed.get_option_chain(atm_range=20),active)
         with self.stream.lock:
             result.update(quotes=dict(self.stream.ticks),healthy=self.stream.connected and state["fresh"])
@@ -208,7 +218,16 @@ class Runtime:
     def status(self):
         with self.stream.lock:
             quotes = dict(self.stream.ticks) if self.stream.connected else {}
-        return dict(self.desk.status(quotes), stream=self.info)
+        now = datetime.now(IST)
+        result = dict(self.desk.status(quotes, now), stream=self.info)
+        try:
+            if self.shadow is not None and not self.shadow_error:
+                result["comparison"] = comparison(self.desk, self.shadow, result, quotes, now)
+            else:
+                result["shadow_error"] = self.shadow_error or "Unavailable"
+        except Exception as exc:
+            result["shadow_error"] = type(exc).__name__
+        return result
 
     def tick(self):
         try:
@@ -219,7 +238,16 @@ class Runtime:
         if self.window(now)=="PRE_MARKET" and not self.feed.status()["checked_at"] and not market.get("auth_error"):
             if now < session(self.c,now.date())[0]-timedelta(minutes=44):
                 return
+        self.process(now, market)
+
+    def process(self, now, market):
         self.desk.step(now,market)
+        if self.shadow is not None:
+            try:
+                self.shadow.observe(now, market, self.desk.state["paused"])
+                self.shadow_error = None
+            except Exception as exc:
+                self.shadow_error = type(exc).__name__
         self.info=dict(checked=now.isoformat(),connected=self.stream.connected,healthy=self.desk.state.get("ready",False),
                        instruments=len(self.stream.contracts),error=market.get("error"),
                        quotes={name:market["quotes"].get(str(token),{}).get("last")

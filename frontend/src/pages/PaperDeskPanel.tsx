@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type Row = {
   id:string; status:string; symbol:string; direction:string; strategy:string; reason:string; score:number;
   entry:number; stop:number; target:number; quantity:number; rr:number; expires:string;
-  opened?:string; closed?:string; exit_bid?:number;
+  created:string; block?:string; opened?:string; closed?:string; exit_bid?:number;
   mark?:{stamp:string; valid_until:string; bid:number; sell:number; costs:number; net:number}|null;
   buy?:number; sell?:number; net?:number; costs?:number; R?:number; exit_reason?:string;
 };
 type Metrics = {n:number; net:number; expectancy:number|null; drawdown:number; avg_win:number|null; avg_loss:number|null};
 type Desk = {
+  comparison?:Comparison;
   webhook:boolean; queued:number; paused:boolean; version:string; score:number; capital:number; risk_pct:number; phase:string; message:string;
   stream:{connected?:boolean; healthy?:boolean; checked?:string; instruments?:number; error?:string; quotes?:Record<string,number|null>};
   active:Row[]; closed:Row[]; history:string[][]; files:string[]; groups:Record<string,Metrics>;
@@ -83,6 +84,79 @@ function PaperTrade({trade:t}:{trade:Row}){
   </article>;
 }
 
+type Pair = {id:string; active:Row|null; shadow:Row|null};
+type Comparison = {
+  checked:string|null; started:string|null; samples:number; ready:boolean; version:string;
+  day:string; daily_active_net:number; file:boolean; pairs:Pair[];
+};
+
+function compareRows(rows:Row[],now:number){
+  const open=rows.filter(r=>r.status==="OPEN");
+  const exits=rows.filter(r=>r.status==="CLOSED");
+  const valid=open.every(r=>r.mark && Date.parse(r.mark.valid_until)>now);
+  return {
+    signals:rows.filter(r=>r.status!=="VETO").length,
+    vetoes:rows.filter(r=>r.status==="VETO").length,
+    fills:rows.filter(r=>r.opened).length,
+    open:open.length, closed:exits.length,
+    realized:exits.reduce((sum,r)=>sum+(r.net??0),0),
+    estimate:valid ? open.reduce((sum,r)=>sum+(r.mark?.net??0),0) : null
+  };
+}
+
+function ComparePaper({desk}:{desk:Desk}){
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  const c=desk.comparison;
+  if(!c) return <p role="status">Shadow comparison unavailable. Check the local desk.</p>;
+  const healthy=c.ready && desk.stream.healthy && c.checked && now-Date.parse(c.checked)<15000;
+  const status=desk.paused?"Entries paused":desk.phase!=="MARKET"?"Outside session":
+    healthy?"Live comparison":"Waiting for fresh data";
+  const accounts=(["active","shadow"] as const).map(key=>{
+    const rows=c.pairs.flatMap(pair=>pair[key] ? [pair[key]!] : []);
+    return {key,...compareRows(rows,now)};
+  });
+  const delta=accounts[1].realized-accounts[0].realized;
+  return <section className="shadow-compare" aria-label="Weekly strategy comparison">
+    <div className="shadow-heading">
+      <h3>Weekly comparison · Paper only</h3>
+      <span className={healthy && !desk.paused?"positive":""}>{status}</span>
+    </div>
+    <p>{c.started ? "Signals since "+when(c.started)+" IST" : "Waiting for the first shared observation"}
+      {" · "}{amount(desk.capital)} each · {desk.risk_pct}% risk limit · Same Zerodha feed</p>
+    <div className="table-scroll"><table className="data-table">
+      <thead><tr>{["Strategy","Signals","Vetoes","Fills","Open","Exits","Realized net","Est. open P&L"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{accounts.map(a=><tr key={a.key}>
+        <td><strong>{a.key==="active"?desk.version+" · Active":c.version+" · Shadow"}</strong></td>
+        <td>{a.signals}</td><td>{a.vetoes}</td><td>{a.fills}</td><td>{a.open}</td><td>{a.closed}</td>
+        <td className={a.realized<0?"negative":a.realized>0?"positive":""}>{amount(a.realized)}</td>
+        <td>{a.open ? amount(a.estimate) : "—"}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <p>Active full-day realized net {amount(c.daily_active_net)} · Earlier signals excluded from comparison.
+      {accounts.some(a=>a.closed>0) && " Shadow minus active realized net "+amount(delta)+"."}</p>
+    {!c.pairs.length && <p>No signals in the shared window yet.</p>}
+    {c.pairs.map(pair=><div key={pair.id} className="shadow-pair">
+      {(["active","shadow"] as const).map(key=>{
+        const r=pair[key];
+        return <div key={key}><strong>{key==="active"?"Active":"Shadow"} · {r?.status??"No signal"}</strong>
+          {r && <><p>{r.symbol} · {r.strategy} · {r.score}/100 · {when(r.created)} IST</p>
+            <p>{r.block ? r.block.replace(/_/g," ") : r.reason}</p>
+            {(r.buy!=null || r.status==="PENDING") && <p>Qty {r.quantity} · {r.buy!=null?"Entry "+amount(r.buy):"Limit "+amount(r.entry)} · Stop {amount(r.stop)} · Target {amount(r.target)}</p>}
+            {r.status==="OPEN" && <p>{r.mark && Date.parse(r.mark.valid_until)>now ?
+              "Bid "+amount(r.mark.bid)+" · Est. net "+amount(r.mark.net) : "Waiting for a fresh bid"}</p>}
+            {r.closed && <p>{r.exit_reason} · Exit {amount(r.sell)} · Net {amount(r.net)} · {when(r.closed)} IST</p>}
+          </>}
+        </div>;
+      })}
+    </div>)}
+    {c.file && <a download href={url+"/export/"+c.day+"?shadow=true"}>Download shadow CSV · {c.day}</a>}
+  </section>;
+}
+
 function PaperPositions({desk}:{desk:Desk}){
   const open=desk.active.filter(t=>t.status==="OPEN");
   const pending=desk.active.filter(t=>t.status==="PENDING");
@@ -97,6 +171,7 @@ function PaperPositions({desk}:{desk:Desk}){
       <p>Limit {amount(t.entry)} · Stop {amount(t.stop)} · Target {amount(t.target)} ·
         Qty {t.quantity} · Net reward/risk {t.rr} · Expires {when(t.expires)} IST</p>
     </article>)}
+    <ComparePaper desk={desk}/>
     {last && <><h4>Latest exit</h4><PaperTrade trade={last}/></>}
   </section>;
 }
