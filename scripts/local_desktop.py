@@ -196,15 +196,18 @@ async def serve(sock):
         return JSONResponse(paper.status(), headers={"Cache-Control":"no-store"})
 
     @app.get("/_desktop/paper/export/{day}", include_in_schema=False)
-    def export_paper(day: str):
+    def export_paper(day: str, shadow: bool = False):
         try:
             name = datetime.strptime(day,"%Y-%m-%d").date().isoformat()+".csv"
         except ValueError:
             return JSONResponse({},status_code=404)
-        path = paper.desk.folder / name
+        ledger = paper.shadow if shadow else paper.desk
+        if ledger is None:
+            return JSONResponse({}, status_code=404)
+        path = ledger.folder / name
         if not path.is_file():
             return JSONResponse({},status_code=404)
-        return FileResponse(path,filename="simulated-"+name)
+        return FileResponse(path,filename=("shadow-v2-" if shadow else "simulated-")+name)
 
     @app.post("/_desktop/paper/control", include_in_schema=False)
     async def control_paper(request: Request):

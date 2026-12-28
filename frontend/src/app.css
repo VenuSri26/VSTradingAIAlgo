@@ -82,3 +82,14 @@ button,input,select { font:inherit; }
 .paper-state { color:#87d6fc; font-weight:700; }
 .paper-trade dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(106px,1fr)); gap:12px; padding:12px 0; border-block:1px solid #2c2d41; }
 .paper-trade dd { color:#f3f4ff; font-size:16px; margin:4px 0 0; font-weight:600; }
+
+.shadow-compare { border-top:1px solid #303044; margin-top:16px; padding-top:16px; font-variant-numeric:tabular-nums; }
+.shadow-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+.shadow-compare p,.shadow-heading span,.shadow-compare a { font-size:13px; }
+.shadow-compare p { color:#b6b8cd; }
+.shadow-compare a { color:#87d6fc; display:inline-block; margin-top:6px; }
+.shadow-compare .table-scroll { margin:10px 0; }
+.shadow-compare th { color:#adaec5; }
+.shadow-compare td:not(:first-child),.shadow-compare th:not(:first-child) { text-align:right; }
+.shadow-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:12px; margin-top:12px; }
+.shadow-pair > div { background:#181925; padding:12px; border-radius:8px; overflow-wrap:anywhere; }

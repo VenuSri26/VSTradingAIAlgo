@@ -17,6 +17,8 @@ def encode(value):
 
 
 class PaperDesk:
+    initial_version = "weekly-v1"
+
     def __init__(self, db, folder, config):
         self.db, self.folder, self.c = db, Path(folder), config
         self.lock = RLock()
@@ -29,7 +31,7 @@ class PaperDesk:
             CREATE TABLE IF NOT EXISTS desk_evidence(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
             """)
             conn.execute("INSERT OR IGNORE INTO desk_state VALUES (1,?)",(encode(dict(
-                paused=False,version="weekly-v1",score=config["min_score"],history=[],message="No qualified trade.")),))
+                paused=False,version=self.initial_version,score=config["min_score"],history=[],message="No qualified trade.")),))
             self.load(conn)
             if not self.rows:
                 self.state["score"]=config["min_score"]
@@ -114,13 +116,13 @@ class PaperDesk:
         cost = fees(r["buy"], sell, r["quantity"])
         return sell, cost, round((sell - r["buy"]) * r["quantity"] - cost, 2)
 
-    def monitor(self,r,q,end):
+    def monitor(self,r,q,end, *, invalidation=None):
         if not self.executable_bid(r, q, self.now):
             self.alert(self.day+r["id"]+"missing","DATA","Open position needs a fresh executable bid · "+r["symbol"])
             return
         bid=q["bid"]
         reason = ("SESSION_END" if self.now >= end-timedelta(minutes=10) or r["opened"][:10]!=self.day
-                  else "STOP" if bid<=r["stop"] else "TARGET" if bid>=r["target"] else None)
+                  else "STOP" if bid<=r["stop"] else "TARGET" if bid>=r["target"] else invalidation)
         if not reason:
             return
         sell, cost, net = self.exit_value(r, bid)
@@ -185,6 +187,10 @@ class PaperDesk:
             self.alert(day+"/post","POST",self.summary(day))
             self.state["reported"]=day
 
+    def ranked(self, market):
+        return rank(market.get("frame"), market.get("quotes", {}), self.now, self.c,
+                    self.state["version"], self.state["score"])
+
     def cycle(self,market):
         now,c = self.now,self.c
         window = phase(c,now)
@@ -235,7 +241,7 @@ class PaperDesk:
         if not healthy or self.state["paused"]:
             return
         try:
-            choices = rank(market.get("frame"),quotes,now,c,self.state["version"],self.state["score"])
+            choices = self.ranked(market)
         except (ValueError,TypeError,KeyError,ArithmeticError):
             self.state["ready"]=False
             self.alert(day+"/bars","DATA","Invalid candle or contract data. Verify the feed.")

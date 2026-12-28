@@ -24,3 +24,15 @@ Sample the next minute close once inside the 90-second limit window. The entry m
 Apply the desk's current charge schedule uniformly for comparability, including brokerage, transaction charges, SEBI, IPFT, GST, sell STT and stamp duty. The shared fill model includes at least ₹0.50 adverse slippage per side or 0.25%, whichever is greater, rounded against the trade. The double-cost diagnostic subtracts all modeled friction again on unchanged fills. The spread scenarios independently rerun selection and execution.
 
 Treat zero trades as no evidence of expectancy. Require new forward paper evidence before considering a version change.
+
+## Forward comparison on VSTradingAI Local
+
+The local runtime starts weekly-v2 in shadow mode alongside the active weekly-v1 paper desk. Both receive the same read-only Zerodha snapshots and timestamps. The active desk processes each observation first. Shadow exceptions are reported separately. The shadow desk has no broker submission path or external notification sender. It cannot approve changes to the active strategy.
+
+Open **Market Overview** or **Auto Paper** and look for **Weekly comparison**. The table pairs signals by confirmation time and strategy from the first shared healthy observation each IST day. It shows accepted signals, shadow vetoes and their reasons, simulated fills, open positions, exits, realized net and estimated open P&L. Stale or insufficient bids suppress estimates. The active full-day realized figure includes earlier trades. Earlier signals are never reconstructed as forward fills. A mid-session start can leave the active account with less daily risk capacity than the shadow account.
+
+The two accounts simulate separate capital and risk budgets. The shadow configuration copies the desk policy including the 5% risk cap. Pausing active entries also suspends shadow entries on the next observation. Both continue monitoring exits. Each strategy family considers its first qualifying setup for the day. Starting after those setups can yield no new comparison trades until another session.
+
+Trend confirmation uses the same gates as the offline study. Premium momentum compares the last fresh sampled option prices immediately before successive completed three-minute boundaries. Missing history after a restart or subscription change causes a veto. Range invalidation waits for a completed underlying close and a fresh executable bid. Live simulated fills use observed quote depth instead of historical spread proxies. Bollinger reentry rules are unchanged.
+
+The shadow ledger persists under `%LOCALAPPDATA%\VSTradingAI\Local\shadow\weekly-v2\paper.db` with dated exports in its own `journal` folder. Use **Download shadow CSV** for today's export. The active journal and its backups remain separate. No automatic promotion occurs.
