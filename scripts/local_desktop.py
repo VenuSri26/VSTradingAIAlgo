@@ -193,7 +193,7 @@ async def serve(sock):
 
     @app.get("/_desktop/paper", include_in_schema=False)
     def paper_status():
-        return JSONResponse(dict(**paper.desk.status(), stream=paper.info), headers={"Cache-Control":"no-store"})
+        return JSONResponse(paper.status(), headers={"Cache-Control":"no-store"})
 
     @app.get("/_desktop/paper/export/{day}", include_in_schema=False)
     def export_paper(day: str):

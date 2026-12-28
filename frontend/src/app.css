@@ -71,3 +71,14 @@ button,input,select { font:inherit; }
   .top-header .header-badge:first-child { display:inline-block; }
   .top-header .header-badge:not(:first-child) { display:none; }
 }
+
+.paper-positions { padding:16px; border:1px solid #303044; border-radius:12px; background:#11111b; color:#ededf7; margin:12px 0; }
+.paper-positions h3, .paper-positions h4 { margin:0 0 6px; font-size:15px; }
+.paper-positions h4 { margin-top:16px; color:#b8b9cc; font-size:13px; }
+.paper-positions p { margin:6px 0; font-size:14px; }
+.paper-trade { color:#b4b5ca; font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.paper-trade-title { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; color:#d2d3e4; }
+.paper-trade-title strong { display:block; font-size:19px; margin:4px 0; }
+.paper-state { color:#87d6fc; font-weight:700; }
+.paper-trade dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(106px,1fr)); gap:12px; padding:12px 0; border-block:1px solid #2c2d41; }
+.paper-trade dd { color:#f3f4ff; font-size:16px; margin:4px 0 0; font-weight:600; }

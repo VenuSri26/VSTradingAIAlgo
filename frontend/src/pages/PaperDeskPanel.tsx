@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Row = {
   id:string; status:string; symbol:string; direction:string; strategy:string; reason:string; score:number;
   entry:number; stop:number; target:number; quantity:number; rr:number; expires:string;
+  opened?:string; closed?:string; exit_bid?:number;
+  mark?:{stamp:string; valid_until:string; bid:number; sell:number; costs:number; net:number}|null;
   buy?:number; sell?:number; net?:number; costs?:number; R?:number; exit_reason?:string;
 };
 type Metrics = {n:number; net:number; expectancy:number|null; drawdown:number; avg_win:number|null; avg_loss:number|null};
@@ -17,18 +19,97 @@ const url="/_desktop/paper";
 const when=(v:string)=>new Date(v).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
 const amount=(v:number|null|undefined)=> v==null ? "—" : v.toLocaleString("en-IN",{style:"currency",currency:"INR"});
 
-export default function PaperDeskPanel(){
+function usePaperStatus(){
   const [desk,setDesk]=useState<Desk>();
+  const seq=useRef(0);
+  const load=useCallback(async()=>{
+    const request=++seq.current;
+    try {
+      const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(6000)});
+      if(!r.ok) throw Error();
+      const data:Desk=await r.json();
+      if(request===seq.current) setDesk(data);
+    } catch { if(request===seq.current) setDesk(undefined); }
+  },[]);
+  useEffect(()=>{
+    let disposed=false;
+    let timer:number;
+    async function poll(){
+      await load();
+      if(!disposed) timer=window.setTimeout(poll,2000);
+    }
+    void poll();
+    return ()=>{disposed=true; ++seq.current; window.clearTimeout(timer);};
+  },[load]);
+  return {desk,load};
+}
+
+function PaperTrade({trade:t}:{trade:Row}){
+  const [now,setNow]=useState(Date.now);
+  const open=t.status==="OPEN";
+  useEffect(()=>{
+    if(!open) return;
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[open]);
+  const mark=open && t.mark && Date.parse(t.mark.valid_until)>now ? t.mark : null;
+  const net=open ? mark?.net : t.net;
+  const reason=t.exit_reason==="STOP"?"Stop-loss":t.exit_reason==="TARGET"?"Target":t.exit_reason==="SESSION_END"?"Session end":t.exit_reason;
+  return <article className="paper-trade">
+    <div className="paper-trade-title">
+      <div>
+        <span className="paper-state">{open?"OPEN":"CLOSED · "+reason}</span>
+        <strong>{t.symbol}</strong>
+        <div>{t.strategy} · {t.direction} · Qty {t.quantity} · {t.score}/100</div>
+      </div>
+      <div>
+        {open?"Est. net P&L if closed now":"Realized net P&L"}
+        <strong className={net==null||net===0?"":net>0?"positive":"negative"}>{amount(net)}</strong>
+      </div>
+    </div>
+    <dl>
+      <div><dt>Entry fill</dt><dd>{amount(t.buy)}</dd></div>
+      <div><dt>Stop-loss</dt><dd>{amount(t.stop)}</dd></div>
+      <div><dt>Target</dt><dd>{amount(t.target)}</dd></div>
+      <div><dt>{open?"Live bid":"Exit bid"}</dt><dd>{amount(open?mark?.bid:t.exit_bid)}</dd></div>
+      <div><dt>{open?"Est. exit":"Exit fill"}</dt><dd>{amount(open?mark?.sell:t.sell)}</dd></div>
+      <div><dt>{open?"Est. fees":"Fees"}</dt><dd>{amount(open?mark?.costs:t.costs)}</dd></div>
+    </dl>
+    <div>{t.opened && "Entered "+when(t.opened)+" IST · "}
+      {open ? mark ? "Monitoring exit · Bid as of "+when(mark.stamp)+" IST · Includes simulated slippage and fees"
+        : "Exit pending · Waiting for a fresh bid covering the full quantity"
+        : t.closed && "Exited "+when(t.closed)+" IST"}
+    </div>
+  </article>;
+}
+
+function PaperPositions({desk}:{desk:Desk}){
+  const open=desk.active.filter(t=>t.status==="OPEN");
+  const pending=desk.active.filter(t=>t.status==="PENDING");
+  const last=desk.closed[0];
+  return <section className="paper-positions" aria-label="Simulated paper trades">
+    <h3>Paper trades · Simulated</h3>
+    <p>{!open.length && "No open positions. "}{desk.message}</p>
+    {open.map(t=><PaperTrade key={t.id} trade={t}/>)}
+    {pending.map(t=><article key={t.id}>
+      <strong>Pending entry · {t.symbol} · {t.direction} · {t.strategy} · {t.score}/100</strong>
+      <p>{t.reason}</p>
+      <p>Limit {amount(t.entry)} · Stop {amount(t.stop)} · Target {amount(t.target)} ·
+        Qty {t.quantity} · Net reward/risk {t.rr} · Expires {when(t.expires)} IST</p>
+    </article>)}
+    {last && <><h4>Latest exit</h4><PaperTrade trade={last}/></>}
+  </section>;
+}
+
+export function PaperOverview(){
+  const {desk}=usePaperStatus();
+  return desk ? <PaperPositions desk={desk}/> : <p>Waiting for local paper status…</p>;
+}
+
+export default function PaperDeskPanel(){
+  const {desk,load}=usePaperStatus();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const load=useCallback(async()=>{
-    try {
-      const r=await fetch(url,{cache:"no-store"});
-      if(!r.ok) throw Error();
-      setDesk(await r.json());
-    } catch { setDesk(undefined); }
-  },[]);
-  useEffect(()=>{ void load(); const timer=window.setInterval(load,4000); return ()=>clearInterval(timer); },[load]);
   async function act(action:string,version?:string){
     if(version && !window.confirm(action+" "+version+" for future paper signals?")) return;
     setBusy(true);
@@ -54,14 +135,7 @@ export default function PaperDeskPanel(){
     <p>{desk.phase} · Kite stream {stream.connected?"connected":"offline"} · {stream.instruments ?? 0} instruments ·
       {stream.checked && " Checked "+when(stream.checked)} {stream.error}</p>
     {Object.entries(stream.quotes??{}).map(([k,v])=><span key={k}>{k} {v??"—"}　</span>)}
-    <h3>Ranked signals and open positions</h3>
-    {!desk.active.length && <p>{desk.message}</p>}
-    {desk.active.map(t=><article key={t.id}>
-      <strong>{t.status} · {t.symbol} · {t.direction} · {t.strategy} · {t.score}/100</strong>
-      <p>{t.reason}</p>
-      <p>Entry limit {amount(t.entry)} · Simulated fill {amount(t.buy)} · Stop {amount(t.stop)} · Target {amount(t.target)} ·
-        Qty {t.quantity} · Net reward/risk {t.rr} · Signal expires {when(t.expires)}</p>
-    </article>)}
+    <PaperPositions desk={desk}/>
     <h3>Local alerts</h3>
     <p>{desk.webhook ? "Webhook enabled · "+desk.queued+" awaiting delivery" : "Local only · Webhook not configured"}</p>
     <div style={{maxHeight:190,overflow:"auto",overflowWrap:"anywhere"}} aria-live="polite">

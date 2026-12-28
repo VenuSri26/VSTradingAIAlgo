@@ -205,6 +205,11 @@ class Runtime:
                 result["healthy"]=False
         return result
 
+    def status(self):
+        with self.stream.lock:
+            quotes = dict(self.stream.ticks) if self.stream.connected else {}
+        return dict(self.desk.status(quotes), stream=self.info)
+
     def tick(self):
         try:
             market=self.sample(datetime.now(IST))

@@ -175,3 +175,37 @@ def test_absent_login_and_calendar(tmp_path):
     assert "Test event" in alerts[-1]["message"]
     assert "0 closed" in alerts[0]["message"]
     assert not d.rows
+
+
+def test_position_mark_matches_exit_without_changing_journal(tmp_path):
+    d = desk(tmp_path)
+    d.step(NOW, snapshot(NOW))
+    assert "Waiting for entry" in d.status()["message"]
+    filled = NOW + timedelta(seconds=2)
+    d.step(filled, snapshot(filled))
+    journal = tmp_path / "2026-12-28.csv"
+    before = journal.read_bytes()
+    now = filled + timedelta(seconds=2)
+    market = snapshot(now, 110, 109.95)
+    quotes = market["quotes"]
+    status = d.status(quotes, now)
+    assert status["message"] == "1 open paper position. Monitoring exits."
+    row = status["active"][0]
+    assert row["status"] == "OPEN" and row["buy"] != row["entry"]
+    mark = row["mark"]
+    assert mark["bid"] == 109.95 and mark["net"] > 0
+    assert "mark" not in d.active("OPEN")[0]
+    for bad in ({}, {"symbol":"wrong"}, {"bid_qty":0}, {"stamp":filled.isoformat()},
+                {"stamp":(now-timedelta(seconds=11)).isoformat()}):
+        ticks = {"100":dict(quotes["100"], **bad)} if bad else {}
+        result = d.status(ticks, now)
+        assert result["active"][0]["mark"] is None
+        assert "Waiting for fresh bid" in result["message"]
+    assert journal.read_bytes() == before
+    d.step(now, market)
+    result = d.status(quotes, now)
+    assert not result["active"]
+    closed = result["closed"][0]
+    assert closed["exit_reason"] == "TARGET"
+    for key in ("sell", "costs", "net"):
+        assert closed[key] == mark[key]
