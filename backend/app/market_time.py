@@ -7,6 +7,14 @@ NSE_INDEX_CLOSE = time(15, 30)
 NSE_THREE_MINUTE_BARS = 125
 
 
+def previous_session(day, is_session):
+    for days_back in range(1, 32):
+        candidate = day - timedelta(days=days_back)
+        if is_session(candidate):
+            return candidate
+    return None
+
+
 def nse_index_session_bounds(day: date) -> tuple[datetime, datetime]:
     return datetime.combine(day, NSE_REGULAR_OPEN, IST), datetime.combine(day, NSE_INDEX_CLOSE, IST)
 

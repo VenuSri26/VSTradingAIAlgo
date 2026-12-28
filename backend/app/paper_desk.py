@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from threading import RLock
 
+from app.market_time import previous_session
 from app.paper_learning import breakdown, evaluate, metrics
 from app.paper_rules import IST, book, fees, fresh, phase, rank, session, _fill_price
 
@@ -120,15 +121,22 @@ class PaperDesk:
                  costs=cost,net=net,R=round(net/r["initial_risk"],4))
         self.event(r,"EXIT",f"Simulated {reason} at ₹{sell} · net ₹{net} · {r['R']} R")
 
-    def summary(self,day,prior=False):
+    def summary(self,day,prior=False,levels=None):
         closed = [r for r in self.closed() if r["closed"][:10]==day]
         triggered = [x for x in self.rows.values() if x.get("opened","")[:10]==day]
         blocked = [x["block"] for x in self.rows.values() if x["status"]=="BLOCKED" and x["signal_at"][:10]==day]
         moves = self.state.get("levels",{}).get(day,{})
         delta = {k:round(v["last"]-v["open"],2) for k,v in moves.items()}
-        message = (f"{day} · moves {delta or 'unavailable'} · triggered {[x['strategy'] for x in triggered]} "
+        if levels:
+            delta["NIFTY 50"] = round(levels["close"] - levels["open"], 2)
+        changes = ", ".join(f"{k} {v:+,.2f}" for k, v in delta.items()) or "unavailable"
+        move_label = "open-to-close" if levels else "moves"
+        journal = day + ".csv"
+        if prior and not (self.folder/journal).is_file():
+            journal = "unavailable"
+        message = (f"{day} · {move_label} {changes} · triggered {[x['strategy'] for x in triggered] or 'none'} "
                    f"· {len(closed)} closed · {sum(x['net']>0 for x in closed)} wins · simulated net ₹{metrics(closed)['net']} "
-                   f"· risk blocks {blocked} · journal {day}.csv")
+                   f"· risk blocks {blocked or 'none'} · journal {journal}")
         if prior:
             return message
         lesson = ("Resolve missing exit liquidity" if self.active("OPEN") else "Review losing setups before changing rules"
@@ -146,15 +154,26 @@ class PaperDesk:
         if not hours or self.now<hours[0]-timedelta(minutes=45):
             return
         self.state["session"]=day
-        if self.state.get("prepared")!=day:
-            prior = next((str(today-timedelta(days=n)) for n in range(1,32)
-                          if session(c,today-timedelta(days=n))),"unknown")
+        prepared = self.state.get("prepared") == day
+        if not prepared or (market.get("prior") and self.state.get("verified_pre") != day):
+            prior = str(previous_session(today, lambda date: session(c, date)) or "unknown")
+            levels = market.get("prior")
+            if not levels or levels.get("date") != prior:
+                levels = None
             events = [e for e in market.get("events",[]) if e.get("date")==day]
-            levels = self.state.get("levels",{}).get(prior) or market.get("prior") or "unavailable"
-            self.alert(day+"/pre","PRE",f"{day} · prior {self.summary(prior,True)} · levels {levels} "
-                       f"· events {events or 'none supplied'} · watch {list(c['watchlist'])} and NIFTY options "
-                       "· invalid on stop, stale depth, wide spread or signal expiry")
-            self.state["prepared"]=day
+            detail = "NIFTY prior levels pending Zerodha history"
+            if levels:
+                detail = (f"NIFTY open {levels['open']:,.2f} / high {levels['high']:,.2f} / low {levels['low']:,.2f} / "
+                          f"close {levels['close']:,.2f} · watch for a breakout beyond the prior range, "
+                          "wait for confirmation inside it")
+                self.state["verified_pre"] = day
+            if not prepared or levels:
+                # Append a single dated correction, preserving the original alert on upgrades.
+                key, code = ("/pre-levels", "PRE_UPDATE") if prepared else ("/pre", "PRE")
+                self.alert(day+key, code, f"{day} · prior {self.summary(prior,True,levels)} · {detail} "
+                           f"· events {events or 'none supplied'} · watch {list(c['watchlist'])} and NIFTY options "
+                           "· invalid on stop, stale depth, wide spread or signal expiry")
+                self.state["prepared"] = day
         if self.now>=hours[1] and self.state.get("reported")!=day:
             self.alert(day+"/post","POST",self.summary(day))
             self.state["reported"]=day

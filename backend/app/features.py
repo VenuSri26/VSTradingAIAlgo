@@ -14,6 +14,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from app.data_sources.base import DataUnavailable
+from app.market_time import IST
+
 
 def ema(series: pd.Series, span: int) -> pd.Series:
     return series.ewm(span=span, adjust=False).mean()
@@ -89,9 +92,27 @@ class Features:
     session_low: float
 
 
-def build_features(df_3m: pd.DataFrame, df_1d: pd.DataFrame) -> Features:
-    """df_3m: intraday 3-minute candles (today so far). df_1d: daily candles
-    (needs >=2 rows for previous day high/low/close)."""
+def exchange_dates(index):
+    if not isinstance(index, pd.DatetimeIndex):
+        raise DataUnavailable("Exchange timestamps required")
+    return (index.tz_convert(IST) if index.tz is not None else index).date
+
+
+def build_features(df_3m: pd.DataFrame, df_1d: pd.DataFrame, *, expected_prior=None) -> Features:
+    """Keep indicator warm-up bars, but scope OHLC levels to exchange sessions."""
+    dates = exchange_dates(df_3m.index)
+    session = df_3m.loc[dates == dates[-1]]
+    daily_dates = exchange_dates(df_1d.index)
+    prior = daily_dates[daily_dates < dates[-1]]
+    if not len(prior) or (expected_prior is not None and max(prior) != expected_prior):
+        raise DataUnavailable("Previous session candle unavailable")
+    previous = df_1d.loc[daily_dates == max(prior)]
+    if len(previous) != 1:
+        raise DataUnavailable("Ambiguous previous session candle")
+    prev_day = previous.iloc[0]
+    values = prev_day[["high", "low", "close"]].to_numpy(dtype=float)
+    if not np.isfinite(values).all() or not (values[0] >= values[2] >= values[1] > 0):
+        raise DataUnavailable("Invalid previous session levels")
     close = df_3m["close"]
     e20 = ema(close, 20)
     e50 = ema(close, 50)
@@ -100,8 +121,6 @@ def build_features(df_3m: pd.DataFrame, df_1d: pd.DataFrame) -> Features:
     a14 = adx(df_3m, 14)
     tr14 = atr(df_3m, 14)
     vw = vwap(df_3m)
-
-    prev_day = df_1d.iloc[-2] if len(df_1d) >= 2 else df_1d.iloc[-1]
 
     return Features(
         close=float(close.iloc[-1]),
@@ -115,10 +134,10 @@ def build_features(df_3m: pd.DataFrame, df_1d: pd.DataFrame) -> Features:
         volume=float(df_3m["volume"].iloc[-1]),
         avg_volume=float(df_3m["volume"].tail(20).mean()),
         relative_volume=float(df_3m["volume"].iloc[-1] / max(df_3m["volume"].tail(20).mean(), 1e-9)),
-        day_open=float(df_3m["open"].iloc[0]),
+        day_open=float(session["open"].iloc[0]),
         pdh=float(prev_day["high"]),
         pdl=float(prev_day["low"]),
         pdc=float(prev_day["close"]),
-        session_high=float(df_3m["high"].max()),
-        session_low=float(df_3m["low"].min()),
+        session_high=float(session["high"].max()),
+        session_low=float(session["low"].min()),
     )

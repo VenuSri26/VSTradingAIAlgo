@@ -26,9 +26,11 @@ function fmt(v: unknown): string {
 
 // ---- Levels Grid (spec section 7) --------------------------------------
 export function LevelsGridCard({ levels, spot }: { levels: Record<string, unknown>; spot: number | undefined }) {
+  const gap = typeof levels.today_open === "number" && typeof levels.pdc === "number"
+    ? levels.today_open - levels.pdc : null;
   const entries: [string, unknown][] = [
     ["PDH", levels.pdh], ["PDL", levels.pdl], ["PDC", levels.pdc],
-    ["Today Open", levels.today_open], ["VWAP", levels.vwap],
+    ["Today Open", levels.today_open], ["Opening gap", gap], ["VWAP", levels.vwap],
     ["EMA 20", levels.ema20], ["EMA 50", levels.ema50],
     ["Session High", levels.session_high], ["Session Low", levels.session_low],
     ["Call Wall", levels.call_wall], ["Put Wall", levels.put_wall],
@@ -44,7 +46,7 @@ export function LevelsGridCard({ levels, spot }: { levels: Record<string, unknow
             <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
               <span style={{ color: colors.textMuted }}>{label}</span>
               <span style={{ ...monoStyle, color: near ? colors.amber : "#e6e6ea", fontWeight: near ? 700 : 400 }}>
-                {fmt(val)}{near ? " •" : ""}
+                {num === null ? fmt(val) : num.toFixed(2)}{near ? " •" : ""}
               </span>
             </div>
           );

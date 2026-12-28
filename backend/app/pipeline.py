@@ -4,7 +4,8 @@ from zoneinfo import ZoneInfo
 
 from app.config import settings
 from app.data_sources.base import DataSource, DataUnavailable
-from app.features import build_features, Features
+from app.features import build_features, Features, exchange_dates
+from app.market_time import previous_session
 from app.futures_volume import (
     build_futures_volume_snapshot,
     load_nifty_futures_ohlc,
@@ -167,6 +168,14 @@ def run_pipeline(data_source: DataSource, position: PositionInfo | None = None, 
     try:
         df_3m = _completed_three_minute_rows(data_source.get_ohlc("3m", 151), now).tail(150)
         df_1d = data_source.get_ohlc("1d", 5)
+        bounds = getattr(data_source, "bounds", None)
+        expected = None
+        if callable(bounds):
+            today = now.astimezone(IST).date()
+            expected = previous_session(today, bounds)
+            if expected is None or exchange_dates(df_3m.index)[-1] != today:
+                raise DataUnavailable("Waiting for session candles")
+        f = build_features(df_3m, df_1d, expected_prior=expected)
         spot = data_source.get_spot()
         vix = data_source.get_vix()
         option_snapshot = data_source.get_option_chain(atm_range=5)
@@ -203,7 +212,6 @@ def run_pipeline(data_source: DataSource, position: PositionInfo | None = None, 
     else:
         components.append(ComponentHealth("Data Freshness", HealthStatus.GREEN, f"{data_age_sec:.1f}s"))
 
-    f = build_features(df_3m, df_1d)
 
     # V7.2 NIFTY Futures participation intelligence.
     # Spot remains authoritative for price/EMA/RSI/MACD/ADX/ATR.
@@ -358,7 +366,7 @@ def run_pipeline(data_source: DataSource, position: PositionInfo | None = None, 
         decision_evidence=decision_evidence,
         market={
             "spot": spot, "vix": vix, "phase": _market_phase(now), "source": data_source.source_name,
-            "day_change": round(f.close - f.pdc, 2), "day_change_pct": round((f.close - f.pdc) / f.pdc * 100, 2),
+            "day_change": round(spot - f.pdc, 2), "day_change_pct": round((spot - f.pdc) / f.pdc * 100, 2),
         },
         regime={"label": regime_label, "reason": regime.reason, "score": regime.score, "direction": regime.direction.value},
         levels={
