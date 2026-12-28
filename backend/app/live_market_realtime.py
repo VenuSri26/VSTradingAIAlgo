@@ -9,6 +9,7 @@ import math
 import pandas as pd
 
 from app.features import build_features
+from app.data_sources.base import DataUnavailable
 from app.futures_volume import (
     build_futures_volume_snapshot,
     load_nifty_futures_ohlc,
@@ -110,7 +111,11 @@ class LiveMarketRealtime:
                 "indicators": None,
                 "live_orders_enabled": False,
             }
-        result = _json_safe(asdict(build_features(intraday, daily)))
+        try:
+            result = _json_safe(asdict(build_features(intraday, daily)))
+        except DataUnavailable as exc:
+            return dict(status="NOT_AVAILABLE", source=source, warnings=warnings+[str(exc)],
+                        indicators=None, live_orders_enabled=False)
 
         # V7.2: enrich NIFTY spot indicators with genuine NIFTY Futures
         # volume/VWAP intelligence. Failure here must never break the

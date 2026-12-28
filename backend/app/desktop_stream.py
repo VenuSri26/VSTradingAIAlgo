@@ -169,14 +169,17 @@ class Runtime:
                     self.cache["event_error"]=True
         result["event_error"]=self.cache.get("event_error",False)
         result["events"]=self.cache["events"]
+        # A late login or transient history failure must not freeze a partial PRE.
+        if (state["connected"] and not self.cache.get("prior")
+                and monotonic() >= self.cache.get("prior_retry", 0)):
+            self.cache["prior_retry"] = monotonic() + 60
+            try:
+                self.cache["prior"] = self.feed.prior_levels(now)
+            except Exception:
+                self.cache["prior"] = None
+        result["prior"] = self.cache.get("prior")
         if window!="MARKET":
             self.stream.stop()
-            if state["connected"] and window=="PRE_MARKET" and "prior" not in self.cache:
-                try:
-                    self.cache["prior"]=self.feed.prior_levels(now)
-                except Exception:
-                    self.cache["prior"]=None
-            result["prior"]=self.cache.get("prior")
             return result
         if not state["connected"]:
             self.stream.stop()

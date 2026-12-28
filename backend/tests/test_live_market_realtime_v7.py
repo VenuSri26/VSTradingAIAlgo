@@ -17,7 +17,7 @@ class FakeSource:
     def get_ohlc(self, timeframe, lookback):
         n = max(60, lookback) if timeframe == "3m" else 5
         freq = "3min" if timeframe == "3m" else "D"
-        idx = pd.date_range("2026-08-01", periods=n, freq=freq, tz="UTC")
+        idx = pd.date_range(end="2026-08-06 09:57" if timeframe == "3m" else "2026-08-05", periods=n, freq=freq, tz="UTC")
         base = pd.Series(range(n), index=idx, dtype=float) + 25000
         return pd.DataFrame({"open": base, "high": base + 10, "low": base - 10, "close": base + 2, "volume": 1000.0}, index=idx)
 
@@ -40,6 +40,7 @@ def test_indicators_use_completed_zerodha_ohlc_during_stream_warmup(monkeypatch)
     assert result["status"] == "READY"
     assert result["source"] == "ZERODHA_COMPLETED_OHLC"
     assert result["indicators"]["ema20"] > 0
+    assert result["indicators"]["pdc"] == 25006
     assert "STREAM_WARMUP_USING_COMPLETED_ZERODHA_OHLC" in result["warnings"]
 
 

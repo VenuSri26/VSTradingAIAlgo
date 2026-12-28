@@ -30,7 +30,7 @@ class FakeSource:
         return {"spot":25125.0,"atm":25100,"expiry":"2026-08-13","chain":{"CE":[{"strike":25100,"oi":100,"oi_change":10,"ltp":100,"bid":99,"ask":101,"volume":1000}],"PE":[{"strike":25100,"oi":150,"oi_change":20,"ltp":90,"bid":89,"ask":91,"volume":1200}]}}
     def get_ohlc(self, timeframe, lookback):
         n=max(30, lookback if timeframe=="3m" else 5)
-        idx=pd.date_range("2026-08-01", periods=n, freq="3min" if timeframe=="3m" else "D", tz="UTC")
+        idx=pd.date_range(end="2026-08-06 09:57" if timeframe == "3m" else "2026-08-05", periods=n, freq="3min" if timeframe=="3m" else "D", tz="UTC")
         base=pd.Series(range(n), index=idx, dtype=float)+25000
         return pd.DataFrame({"open":base,"high":base+10,"low":base-10,"close":base+2,"volume":1000}, index=idx)
 
@@ -57,6 +57,7 @@ def test_snapshot_contains_live_market_and_derived_analytics():
     assert data["market"]["spot"] == 25125.0
     assert data["option_chain"]["summary"]["pcr_oi"] == 1.5
     assert data["indicators"]["ema20"] > 0
+    assert data["indicators"]["pdc"] == 25031
     assert data["recommended_action"] == "USE_FOR_DECISION_SUPPORT"
 
 

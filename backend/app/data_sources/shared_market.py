@@ -9,7 +9,7 @@ from time import monotonic, sleep
 
 from .base import DataUnavailable
 from .zerodha_client import ZerodhaDataSource, _exchange_timestamp_iso
-from app.market_time import IST, is_regular_nse_fo_day, nse_index_session_bounds
+from app.market_time import previous_session, IST, is_regular_nse_fo_day, nse_index_session_bounds
 
 LOADER_HASH = "647995cd51ab0212af5b54bbfeb50031af7ee01b807b575aa4d5b835c2c35e34"
 INDEX = "NSE:NIFTY 50"
@@ -198,10 +198,18 @@ class SharedMarket(ZerodhaDataSource):
         with self.lock:
             if self._kite is None:
                 return None
+            day = now.astimezone(IST).date()
+            prior = previous_session(day, getattr(self, "bounds", is_regular_nse_fo_day))
+            if not prior:
+                return None
             bars = self._kite.historical_data(256265, now-timedelta(days=15), now, "day")
-            past = [r for r in bars if r["date"].date() < now.date()]
-            if past:
-                return {k:past[-1][k] for k in ("high","low","close")}
+            past = [r for r in bars if r["date"].astimezone(IST).date() == prior]
+            if len(past) != 1:
+                return None
+            values = {k: float(past[0][k]) for k in ("open", "high", "low", "close")}
+            if (all(isfinite(v) for v in values.values()) and
+                    all(0 < values["low"] <= values[k] <= values["high"] for k in ("open", "close"))):
+                return dict(values, date=str(prior))
 
     def token_health(self):
         with self.lock:
