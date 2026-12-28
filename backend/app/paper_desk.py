@@ -102,11 +102,20 @@ class PaperDesk:
                  entry_ask=q["ask"], entry_bid=q["bid"],fill_stamp=q["stamp"])
         self.event(r,"ENTRY",f"Simulated buy {qty} at ₹{buy}")
 
+    def executable_bid(self, r, q, now):
+        return (fresh(q, now, self.c["max_age"]) and q.get("symbol") == r["symbol"]
+                and (q.get("bid_qty") or 0) >= r["quantity"]
+                and r["tick"] <= (q.get("bid") or 0) <= 100000
+                and datetime.fromisoformat(q["stamp"]) > datetime.fromisoformat(r["fill_stamp"]))
+
+    @staticmethod
+    def exit_value(r, bid):
+        sell = _fill_price(bid, r["tick"], buying=False) if bid > .5 else r["tick"]
+        cost = fees(r["buy"], sell, r["quantity"])
+        return sell, cost, round((sell - r["buy"]) * r["quantity"] - cost, 2)
+
     def monitor(self,r,q,end):
-        if (not fresh(q,self.now,self.c["max_age"]) or q.get("symbol")!=r["symbol"]
-                or (q.get("bid_qty") or 0)<r["quantity"]
-                or not r["tick"] <= (q.get("bid") or 0) <= 100000
-                or datetime.fromisoformat(q["stamp"])<=datetime.fromisoformat(r["fill_stamp"])):
+        if not self.executable_bid(r, q, self.now):
             self.alert(self.day+r["id"]+"missing","DATA","Open position needs a fresh executable bid · "+r["symbol"])
             return
         bid=q["bid"]
@@ -114,9 +123,7 @@ class PaperDesk:
                   else "STOP" if bid<=r["stop"] else "TARGET" if bid>=r["target"] else None)
         if not reason:
             return
-        sell = _fill_price(bid,r["tick"],buying=False) if bid>.5 else r["tick"]
-        cost = fees(r["buy"],sell,r["quantity"])
-        net = round((sell-r["buy"])*r["quantity"]-cost,2)
+        sell, cost, net = self.exit_value(r, bid)
         r.update(status="CLOSED",closed=self.now.isoformat(),exit_reason=reason,sell=sell,exit_bid=bid,
                  costs=cost,net=net,R=round(net/r["initial_risk"],4))
         self.event(r,"EXIT",f"Simulated {reason} at ₹{sell} · net ₹{net} · {r['R']} R")
@@ -319,12 +326,41 @@ class PaperDesk:
                     return
             self.exported=current
 
-    def status(self):
+    def status(self, quotes=None, now=None):
         with self.lock,closing(self.connect()) as conn:
             self.load(conn)
             alerts=[json.loads(x[0]) for x in conn.execute("SELECT body FROM desk_alerts ORDER BY rowid DESC LIMIT 40")]
-            return dict(**self.state, orders=False,capital=self.c["capital"],risk_pct=self.c["risk_pct"],
-                        active=sorted(self.active("PENDING")+self.active("OPEN"),key=lambda x:-x["score"]),alerts=alerts,
+            # Marks belong to this response only. The journal records fills, never estimates.
+            now = now or datetime.now(IST)
+            opened, pending = self.active("OPEN"), self.active("PENDING")
+            active = []
+            for row in opened:
+                q = (quotes or {}).get(row["token"])
+                mark = None
+                if self.executable_bid(row, q, now):
+                    sell, cost, net = self.exit_value(row, q["bid"])
+                    mark = dict(bid=q["bid"], last=q["last"], stamp=q["stamp"], sell=sell,
+                                costs=cost, net=net, valid_until=(datetime.fromisoformat(q["stamp"])
+                                + timedelta(seconds=self.c["max_age"])).isoformat())
+                active.append(dict(row, mark=mark))
+            state = dict(self.state)
+            if opened:
+                label = "position" if len(opened) == 1 else "positions"
+                state["message"] = f"{len(opened)} open paper {label}. " + (
+                    "Waiting for fresh bid depth." if any(not x["mark"] for x in active)
+                    else "Monitoring exits.")
+            elif pending:
+                state["message"] = "Waiting for entry condition."
+            elif state["paused"]:
+                state["message"] = "Paper entries paused."
+            elif state.get("phase") != "MARKET":
+                state["message"] = "Outside the paper entry session."
+            elif not state.get("ready"):
+                state["message"] = "Waiting for fresh market data."
+            else:
+                state["message"] = "No new qualified signal."
+            return dict(**state, orders=False,capital=self.c["capital"],risk_pct=self.c["risk_pct"],
+                        active=active + sorted(pending,key=lambda x:-x["score"]),alerts=alerts,
                         webhook=bool(self.c["webhook"]),
                         queued=conn.execute("SELECT COUNT(*) FROM desk_alerts WHERE sent=0").fetchone()[0],
                         closed=self.closed()[-30:][::-1],groups=breakdown(self.closed()),

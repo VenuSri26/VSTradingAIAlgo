@@ -1,3 +1,4 @@
+import { PaperOverview } from "./pages/PaperDeskPanel";
 import { useLiveDecision } from "./hooks/useLiveDecision";
 import { useEffect, useState } from "react";
 import { api } from "./services/api";
@@ -71,7 +72,16 @@ function AgentBar({ agent }: { agent: AgentResult }) {
 
 const gridStyle = (cols: string): React.CSSProperties => ({ display: "grid", gridTemplateColumns: cols, gap: 12, marginBottom: 16 });
 
+const desktop = import.meta.env.MODE === "desktop";
+
 export default function Dashboard() {
+  return <>
+    {desktop && <div style={{padding:"16px 20px 0"}}><PaperOverview /></div>}
+    <DecisionDashboard />
+  </>;
+}
+
+function DecisionDashboard() {
   const { data, error, loading, lastUpdated, transport } = useLiveDecision();
   const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
 
@@ -229,8 +239,8 @@ export default function Dashboard() {
       </div>
 
       {/* ROW 10 — position / session analytics / system health */}
-      <div style={gridStyle("1fr 1fr 1fr")}>
-        <PositionCard position={position} />
+      <div style={gridStyle(desktop ? "1fr 1fr" : "1fr 1fr 1fr")}>
+        {!desktop && <PositionCard position={position} />}
         <SessionAnalyticsCard analytics={analytics ?? {}} />
         <SystemHealthCard health={system_health} />
       </div>
