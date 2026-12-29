@@ -6,6 +6,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const server = await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true, hmr:false}, appType:"custom"});
 try {
+  const {performance:stats, Intelligence, reconcile} = await server.ssrLoadModule("/src/pages/Intelligence.tsx");
+  const fill = {status:"CLOSED",buy:10,sell:8,quantity:20,net:-42,costs:2,initial_risk:40,
+    id:"example",closed:"2026-11-02",strategy:"trend",prior_ids:"",lesson:"Check the spread."};
+  assert.deepEqual(reconcile(fill),{gross:-40,matches:true,overrun:2});
+  assert.equal(reconcile({...fill,net:-40}).matches,false);
+  assert.equal(reconcile({...fill,status:"OPEN"}),null);
+  assert.deepEqual(stats([fill,{...fill,closed:"2026-11-01",net:50},{status:"VETO",net:100}]),
+    {n:2,net:8,drawdown:42,wins:1,losses:1,avgWin:50,avgLoss:-42,expectancy:4,fees:4});
+  assert.equal(stats([]).expectancy,null);
+  const active={minimum:30,sessions:[{day:"2026-11-02",items:[fill]}]};
+  const shadow={sessions:[{day:"2026-11-02",items:[{...fill,symbol:"shadow-only"}]}]};
+  const page=renderToStaticMarkup(createElement(Intelligence,{data:{books:{active,shadow},risk_pct:5}}));
+  assert.ok(page.includes("Matches journal") && page.includes("Check the spread.") && !page.includes("shadow-only"));
   const {parseReport, ResearchComparison} = await server.ssrLoadModule("/src/components/ResearchComparison.tsx");
   const synthetic = {
     purpose:"RESEARCH_ONLY", qualification:"NO QUALIFIED STRATEGY", decision:"NO_TRADE",

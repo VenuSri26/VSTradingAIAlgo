@@ -1,0 +1,29 @@
+.li{font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;grid-template-columns:minmax(0,1fr)}
+.li .page-card,.li .stat-tile{min-width:0;overflow-wrap:anywhere}
+.li small,.li .stat-tile small,.li dt{color:#aaaabd;font-size:12px}
+.li .stat-tile span{color:#aaaabd}
+.li .gain{color:#52dbb5}.li .loss{color:#fc8999}
+.li h3{font-size:14px;margin:16px 0 4px;color:#b9b6ff}
+.li p{margin:8px 0 12px}
+.li-line,.li-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.li button,.li select{font:inherit;color:inherit;background:#191922;border:1px solid #353545;cursor:pointer;border-radius:7px;padding:7px 10px}
+.li button:hover,.li select:hover{border-color:#9690fa}
+.li button[aria-pressed=true]{background:#262442;border-color:#7670ea}
+.li-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px}
+.li-journal{grid-template-columns:minmax(260px,1fr) minmax(0,2fr);align-items:start}
+.li-journal>section{max-height:570px;overflow:auto}
+.li-days{max-height:230px;overflow:auto;margin-bottom:8px}
+.li-days button{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;width:100%;margin-bottom:5px;font-size:13px}
+.li-days span{position:relative;background:linear-gradient(90deg,transparent 49.5%,#636377 49.5% 50.5%,transparent 50.5%);height:18px}
+.li-days i{position:absolute;top:4px;height:10px;border-radius:2px}
+.li-days b{min-width:84px;text-align:right}
+.li-group{margin-bottom:14px}
+.li-track{height:5px;background:#30303d;margin:6px 0;border-radius:4px}
+.li-track i{height:100%;background:#52dbb5;border-radius:4px}
+.li-chip{border:1px solid #575088;background:#242040;color:#ccc9ff;border-radius:15px;padding:4px 10px;font-size:12px}
+.li-row,.li-link{display:block;width:100%;text-align:left;margin:6px 0}
+.li dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;border-block:1px solid #30303d;padding:14px 0}
+.li dd{margin:0;font-weight:600}
+.li summary{cursor:pointer}
+@media(max-width:1100px){.li-grid{grid-template-columns:minmax(0,1fr)}.li-journal>section{max-height:260px}}
+@media(max-width:530px){.li .li-days button{padding:5px;font-size:11px;gap:3px}.li-tabs{width:100%}.li-tabs button{flex:1}}

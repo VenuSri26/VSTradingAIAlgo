@@ -20,7 +20,7 @@ const titles: Record<AppPage, { title: string; subtitle: string }> = {
   command: { title: "AI Command Center", subtitle: "Supervisor scoring, market regime and trade grading" },
   flow: { title: "Institutional Flow", subtitle: "Options, futures and FII/DII evidence quality" },
   strategy: { title: "Strategy Lab", subtitle: "Research, replay and validation workspace" },
-  learning: { title: "AI Learning", subtitle: "Calibration, agent reliability and walk-forward research" },
+  learning: import.meta.env.MODE === "desktop" ? { title: "Learning & Intelligence", subtitle: "Historical paper trades, lessons and model validation" } : { title: "AI Learning", subtitle: "Calibration, agent reliability and walk-forward research" },
   certification: { title: "Production Certification", subtitle: "Evidence gates for controlled deployment readiness" },
   production: { title: "Production", subtitle: "Live-data, security and execution readiness" },
 };

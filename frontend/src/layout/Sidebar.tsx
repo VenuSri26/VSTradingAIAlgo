@@ -12,7 +12,7 @@ const items: Array<{ id: AppPage; label: string; icon: string }> = [
   { id: "command", label: "AI Command", icon: "★" },
   { id: "flow", label: "Institutional Flow", icon: "⇅" },
   { id: "strategy", label: "Strategy Lab", icon: "⌁" },
-  { id: "learning", label: "AI Learning", icon: "↻" },
+  { id: "learning", label: import.meta.env.MODE === "desktop" ? "Learning & Intelligence" : "AI Learning", icon: "↻" },
   { id: "certification", label: "Certification", icon: "✓" },
   { id: "resilience", label: "Resilience", icon: "↯" },
   { id: "scenarios", label: "Test Scenarios", icon: "◉" },
@@ -44,6 +44,7 @@ export function Sidebar({ activePage, onNavigate }: SidebarProps) {
             key={item.id}
             type="button"
             className={`nav-button ${activePage === item.id ? "active" : ""}`}
+            aria-label={item.label}
             onClick={() => onNavigate(item.id)}
           >
             <span className="nav-icon" aria-hidden="true">{item.icon}</span>

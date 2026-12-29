@@ -130,3 +130,52 @@ Official references include [Kite login](https://kite.trade/docs/connect/v3/user
 [streaming and full depth](https://kite.trade/docs/connect/v3/websocket/),
 [quotes](https://kite.trade/docs/connect/v3/market-quotes/) and
 [session errors](https://kite.trade/docs/connect/v3/exceptions/).
+
+## Learning & Intelligence
+
+Open [Learning & Intelligence](http://127.0.0.1:8014/learning) in the desktop app.
+Choose the active or shadow book, a session and a strategy. Select a journal
+record to inspect fills, fees, stop risk, the lesson and links to earlier
+matches. The session disclosure contains pre-market and closing analysis.
+Realized net, drawdown and win rate use only exits in the selection, in exit
+order. Flat exits count in the denominator. The active score proposal uses
+the full active history independently of filters. Shadow coverage may start
+later than active coverage. Check Auto Paper for paired comparisons.
+The read-only page polls local journal snapshots every 30 seconds and never
+sends journal contents to an external model. It uses the local statistical
+forecast and policy evaluator. To revert the view, restore the prior desktop
+build and launcher together while flat. No schema change is involved.
+
+## Daily learning in Auto Paper
+
+Open **Auto Paper → Session and daily learning**. Verify or renew the Zerodha
+session in Setup. Once connected, leave the desktop running and the computer
+awake. The Windows task starts the app at 08:30 IST or on interactive login
+during the scheduled window. Look under Market analysis for the latest
+pre-market update and the closing report. Alerts stay local unless a webhook
+has already been configured. Verify an executable fresh stream separately.
+
+Every 30 seconds an independent worker reads the active and shadow journals
+using read-only SQLite snapshots. It rebuilds daily CSVs on changes and
+startup. Look under the Local folder in learning and shadow/weekly-v2/learning.
+Close a locked spreadsheet to let the worker retry. Entries have a signal ID
+that links to the detailed simulated journal. Daily totals repeat on every row,
+so sum the individual net column only. An exit carried to another date counts
+on its close date. A blank signal ID represents a session with no records.
+Missing coverage cannot prove no setups existed.
+
+The model predicts net R using an expanding mean for the same version,
+strategy, direction and market regime within one book. Only positions closed
+before the signal date qualify. Each sheet freezes the evidence available
+before that session. The latest five examples and the full list of signal
+IDs link back to previous journals. After minimum_sample matches (default 30),
+compare absolute forecast errors with the same version's overall prior mean R.
+After another minimum_sample scored outcomes, lower average error earns review
+only. Scores exclude vetoes and unfilled signals. Related observations may be
+correlated. Lower error alone does not establish profitability or causation.
+The model never changes entries, exits, risk limits or versions. The separate
+policy review still requires explicit approval and a flat book.
+
+To roll back the feature, restore the prior desktop code and UI together
+while flat and restart the app. No database migration or journal deletion is
+needed. The learning exports are derived from the retained ledgers.

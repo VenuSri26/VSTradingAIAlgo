@@ -191,9 +191,50 @@ async def serve(sock):
         finally:
             replay.update(running=False, capital=None)
 
+    from app.daily_learning import Learning
+    learners = {name: Learning(ledger) for name, ledger in
+                (("active", paper.desk), ("shadow", paper.shadow)) if ledger is not None}
+    learning = {}
+
+    async def review_journals():
+        while True:
+            for name, learner in learners.items():
+                try:
+                    learning[name] = await asyncio.to_thread(learner.refresh)
+                except Exception as exc:
+                    # A locked CSV or reporting failure must never stop exit monitoring.
+                    learning[name] = {"error": type(exc).__name__}
+            await asyncio.sleep(30)
+
+    @app.get("/_desktop/learning", include_in_schema=False)
+    def learning_history():
+        books = {}
+        for name, learner in learners.items():
+            info = learning.get(name, {})
+            if info.get("checked"):
+                books[name] = dict(checked=info["checked"], minimum=learner.minimum,
+                                   sessions=learner.archive)
+        with paper.desk.lock:
+            proposal = paper.desk.state.get("proposal")
+            version = paper.desk.state["version"]
+        return JSONResponse(dict(books=books, proposal=proposal, version=version,
+                                 risk_pct=paper.c["risk_pct"]), headers={"Cache-Control":"no-store"})
+
+    @app.get("/_desktop/paper/learning/{book}/{day}", include_in_schema=False)
+    def learning_download(book: str, day: str):
+        if book not in learners or day not in learning.get(book, {}).get("days", []):
+            return JSONResponse({}, status_code=404)
+        path = learners[book].folder / (day+".csv")
+        if not path.is_file():
+            return JSONResponse({}, status_code=404)
+        return FileResponse(path, filename=f"{book}-learning-{day}.csv",
+                            headers={"Cache-Control": "no-store"})
+
     @app.get("/_desktop/paper", include_in_schema=False)
     def paper_status():
-        return JSONResponse(paper.status(), headers={"Cache-Control":"no-store"})
+        market = feed.status()
+        connection = {k: market.get(k) for k in ("connected", "fresh", "reason")}
+        return JSONResponse(dict(paper.status(), learning=learning, connection=connection), headers={"Cache-Control":"no-store"})
 
     @app.get("/_desktop/paper/export/{day}", include_in_schema=False)
     def export_paper(day: str, shadow: bool = False):
@@ -281,6 +322,7 @@ async def serve(sock):
         server.should_exit = True
         await task
         raise RuntimeError('Local health check failed')
+    learning_worker = asyncio.create_task(review_journals())
     paper_worker = asyncio.create_task(paper.run())
     observer = asyncio.create_task(watch(feed, HOME / "analysis", analysis))
     open_ui()
@@ -295,6 +337,8 @@ async def serve(sock):
                 traceback.print_exc()
                 state.update(backup_error=True)
                 due = time.time() + 600
+    learning_worker.cancel()
+    await asyncio.gather(learning_worker, return_exceptions=True)
     paper_worker.cancel()
     await asyncio.gather(paper_worker,return_exceptions=True)
     observer.cancel()
