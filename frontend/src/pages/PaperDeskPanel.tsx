@@ -8,7 +8,56 @@ type Row = {
   buy?:number; sell?:number; net?:number; costs?:number; R?:number; exit_reason?:string;
 };
 type Metrics = {n:number; net:number; expectancy:number|null; drawdown:number; avg_win:number|null; avg_loss:number|null};
+type Lesson = {
+  day:string; post:boolean; signals:number; exits:number; fees:number; net:number; data_alerts:number;
+  summary:string; items:{id:string;symbol:string;strategy:string;condition:string;status:string;
+    exit_reason?:string;block?:string;net?:number;lesson:string;prior_count:number;prior_stops:number;
+    prior_wins:number;prior_mean_R:number|null;prior_ids:string;prior_examples:string;validation:string;tests:number;
+    model_mae_R:number|null;baseline_mae_R:number|null}[];
+};
+type Review = {briefings?:{pre?:string;post?:string};locked:string[];latest?:Lesson;days:string[];minimum:number;checked:string;error?:string};
+
+function DailyReview({desk}:{desk:Desk}){
+  const auth=desk.connection;
+  return <section aria-label="Daily learning">
+    <h3>Session and daily learning</h3>
+    <p>{auth?.connected?"Zerodha session connected":"Check Zerodha session"} · {auth?.fresh?"Fresh quotes":auth?.reason??"Awaiting data"} · {" "}
+      <a href="/settings">Verify or renew sign-in</a></p>
+    <p>Paper only · Updated every 30 seconds. Matches use earlier trading days with the same version, strategy, direction and market regime.</p>
+    {(["active","shadow"] as const).map(book=>{
+      const review=desk.learning?.[book], s=review?.latest;
+      const label=book==="active"?"Active":"Weekly-v2 shadow";
+      if(!review||review.error||!s) return <p key={book}>{label} · {review?.error?
+        "Learning export unavailable. Check disk access and close open CSV files. Retrying automatically.":"Awaiting session records."}</p>;
+      return <details key={book} open={book==="active"}>
+        <summary>{label} · {s.day} · {s.post?"Post-market":"In progress"} · {s.signals} signals · {s.exits} exits · Net {amount(s.net)}</summary>
+        <p>Fees {amount(s.fees)} · {s.data_alerts} data alerts · Checked {when(review.checked)}</p>
+        {book==="active" && <details><summary>Market analysis · {s.day}</summary>
+          <p>{review.briefings?.pre??"No pre-market summary recorded."}</p>
+          <p>{review.briefings?.post??"Closing summary pending."}</p>
+        </details>}
+        {review.locked.length>0 && <p role="alert">Close locked CSV files for {review.locked.join(", ")}. Updates will retry.</p>}
+        {!s.items.length && <p>{s.summary}</p>}
+        {s.items.map(r=><article key={r.id} style={{marginBottom:12}}>
+          <strong>{r.symbol} · {r.strategy} · {r.condition} · {r.exit_reason||r.status} · {amount(r.net)}</strong>
+          <p>{r.block} {r.lesson}</p>
+          <p>{r.prior_count} earlier matches · {r.prior_wins} wins · {r.prior_stops} stops · Mean R {r.prior_mean_R??"—"}</p>
+          <p>{r.validation} · {r.tests} forward tests · Mean absolute error in R, matched {r.model_mae_R??"—"} / version {r.baseline_mae_R??"—"}</p>
+          {r.prior_ids && <details><summary>Earlier trades and signal IDs</summary><p>{r.prior_examples}</p>{r.prior_ids}</details>}
+        </article>)}
+        <p>Requires {review.minimum} prior matches and {review.minimum} later outcomes. Research only. No automatic rule changes.</p>
+        {review.days.includes(s.day) && <a download href={url+"/learning/"+book+"/"+s.day}>Download learning sheet · {s.day}</a>}
+        <details><summary>Earlier learning sheets</summary>{review.days.filter(day=>day!==s.day).map(day=>
+          <p key={day}><a download href={url+"/learning/"+book+"/"+day}>{day} · Learning</a>{" · "}
+          <a download href={url+"/export/"+day+(book==="shadow"?"?shadow=true":"")}>Journal</a></p>)}</details>
+      </details>;
+    })}
+  </section>;
+}
+
 type Desk = {
+  connection?:{connected:boolean;fresh:boolean;reason?:string};
+  learning?:Partial<Record<"active"|"shadow",Review>>;
   comparison?:Comparison;
   webhook:boolean; queued:number; paused:boolean; version:string; score:number; capital:number; risk_pct:number; phase:string; message:string;
   stream:{connected?:boolean; healthy?:boolean; checked?:string; instruments?:number; error?:string; quotes?:Record<string,number|null>};
@@ -211,6 +260,7 @@ export default function PaperDeskPanel(){
       {stream.checked && " Checked "+when(stream.checked)} {stream.error}</p>
     {Object.entries(stream.quotes??{}).map(([k,v])=><span key={k}>{k} {v??"—"}　</span>)}
     <PaperPositions desk={desk}/>
+    <DailyReview desk={desk}/>
     <h3>Local alerts</h3>
     <p>{desk.webhook ? "Webhook enabled · "+desk.queued+" awaiting delivery" : "Local only · Webhook not configured"}</p>
     <div style={{maxHeight:190,overflow:"auto",overflowWrap:"anywhere"}} aria-live="polite">
