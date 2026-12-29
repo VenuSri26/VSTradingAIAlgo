@@ -156,6 +156,7 @@ class Learning:
         self.previous = None
         self.published = {}
         self.result = {}
+        self.archive = ()
 
     def refresh(self):
         rows, days, briefings = snapshot(self.db)
@@ -173,6 +174,8 @@ class Learning:
                     locked.append(sheet["day"])
                 else:
                     self.published[sheet["day"]] = sheet
+            # Publish a complete generation, including days whose CSV is locked.
+            self.archive = tuple(dict(s, briefings=briefings.get(s["day"], {})) for s in reports)
             self.result = dict(latest=reports[0] if reports else None,
                                days=[s["day"] for s in reports if s["day"] not in locked],
                                locked=locked, minimum=self.minimum,

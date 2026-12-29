@@ -76,6 +76,9 @@ def test_locked_export_retries_and_preserves_briefings(tmp_path, monkeypatch):
 
     monkeypatch.setattr(daily_learning, "export", locked)
     result = worker.refresh()
+    assert [s["day"] for s in worker.archive] == ["2026-12-29", "2026-12-28"]
+    assert worker.archive[1]["items"][0]["exit_reason"] == "TARGET"
+    assert worker.archive[1]["briefings"]["post"]
     assert result["locked"] == ["2026-12-29"]
     assert result["days"] == ["2026-12-28"]
     assert set(result["briefings"]) == {"pre", "post"}

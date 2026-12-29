@@ -260,6 +260,7 @@ export default function PaperDeskPanel(){
       {stream.checked && " Checked "+when(stream.checked)} {stream.error}</p>
     {Object.entries(stream.quotes??{}).map(([k,v])=><span key={k}>{k} {v??"—"}　</span>)}
     <PaperPositions desk={desk}/>
+    <a href="/learning">Explore historical trades in Learning &amp; Intelligence →</a>
     <DailyReview desk={desk}/>
     <h3>Local alerts</h3>
     <p>{desk.webhook ? "Webhook enabled · "+desk.queued+" awaiting delivery" : "Local only · Webhook not configured"}</p>

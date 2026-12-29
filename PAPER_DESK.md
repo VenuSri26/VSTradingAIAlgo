@@ -131,6 +131,21 @@ Official references include [Kite login](https://kite.trade/docs/connect/v3/user
 [quotes](https://kite.trade/docs/connect/v3/market-quotes/) and
 [session errors](https://kite.trade/docs/connect/v3/exceptions/).
 
+## Learning & Intelligence
+
+Open [Learning & Intelligence](http://127.0.0.1:8014/learning) in the desktop app.
+Choose the active or shadow book, a session and a strategy. Select a journal
+record to inspect fills, fees, stop risk, the lesson and links to earlier
+matches. The session disclosure contains pre-market and closing analysis.
+Realized net, drawdown and win rate use only exits in the selection, in exit
+order. Flat exits count in the denominator. The active score proposal uses
+the full active history independently of filters. Shadow coverage may start
+later than active coverage. Check Auto Paper for paired comparisons.
+The read-only page polls local journal snapshots every 30 seconds and never
+sends journal contents to an external model. It uses the local statistical
+forecast and policy evaluator. To revert the view, restore the prior desktop
+build and launcher together while flat. No schema change is involved.
+
 ## Daily learning in Auto Paper
 
 Open **Auto Paper → Session and daily learning**. Verify or renew the Zerodha

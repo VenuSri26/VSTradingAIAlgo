@@ -13,6 +13,7 @@ import { StrategyLabPage } from "./pages/StrategyLabPage";
 import { ProductionPage } from "./pages/ProductionPage";
 import { InstitutionalFlowPage } from "./pages/InstitutionalFlowPage";
 import { AICommandCenterPage } from "./pages/AICommandCenterPage";
+import { IntelligencePage } from "./pages/Intelligence";
 import { LearningPage } from "./pages/LearningPage";
 import { ProductionCandidatePage } from "./pages/ProductionCandidatePage";
 import { ResiliencePage } from "./pages/ResiliencePage";
@@ -68,7 +69,7 @@ export default function App() {
       case "strategy":
         return <StrategyLabPage />;
       case "learning":
-        return <LearningPage />;
+        return import.meta.env.MODE === "desktop" ? <><IntelligencePage /><details className="page-card"><summary>Agent calibration and research tools</summary><LearningPage /></details></> : <LearningPage />;
       case "certification":
         return <ProductionCandidatePage />;
       case "resilience":

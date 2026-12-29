@@ -206,6 +206,20 @@ async def serve(sock):
                     learning[name] = {"error": type(exc).__name__}
             await asyncio.sleep(30)
 
+    @app.get("/_desktop/learning", include_in_schema=False)
+    def learning_history():
+        books = {}
+        for name, learner in learners.items():
+            info = learning.get(name, {})
+            if info.get("checked"):
+                books[name] = dict(checked=info["checked"], minimum=learner.minimum,
+                                   sessions=learner.archive)
+        with paper.desk.lock:
+            proposal = paper.desk.state.get("proposal")
+            version = paper.desk.state["version"]
+        return JSONResponse(dict(books=books, proposal=proposal, version=version,
+                                 risk_pct=paper.c["risk_pct"]), headers={"Cache-Control":"no-store"})
+
     @app.get("/_desktop/paper/learning/{book}/{day}", include_in_schema=False)
     def learning_download(book: str, day: str):
         if book not in learners or day not in learning.get(book, {}).get("days", []):
