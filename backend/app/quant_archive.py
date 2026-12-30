@@ -24,8 +24,9 @@ def primary(frame):
             yield pd.Timestamp(s["confirmed_at"]), name, s
 
 
-def observe(history, stamp, name, s, quotes, config, source, strict=False):
-    regime = describe(history, stamp)
+def observe(history, stamp, name, s, quotes, config, source, strict=False, *, regime=None):
+    if regime is None:
+        regime = describe(history, stamp)
     atm, side = strike_and_side(s)
     reasons, choices = Counter(), []
     sign = 1 if side == "CE" else -1
@@ -72,8 +73,6 @@ def observe(history, stamp, name, s, quotes, config, source, strict=False):
 
 def simulate(frame, raw, expiry, lot, day, capital, spread, extra, strict, events):
     cfg = policy(capital=capital, sessions={str(day.date()):["09:15","15:30"]})
-    book = ReplayBook(cfg,day)
-    book.limits = Limits() if strict else None
     rows = []
     for stamp,name,s,quotes in events:
         if not extra and name.startswith("nifty_"):
@@ -81,6 +80,12 @@ def simulate(frame, raw, expiry, lot, day, capital, spread, extra, strict, event
         history = frame[frame.index+BAR_DURATION <= stamp]
         r = observe(history,stamp,name,s,quotes,cfg,"HISTORICAL_MINUTE_PROXY",strict)
         rows.append(r)
+    return execute(frame,raw,expiry,lot,day,capital,spread,strict,cfg,rows)
+
+
+def execute(frame,raw,expiry,lot,day,capital,spread,strict,cfg,rows):
+    book = ReplayBook(cfg,day)
+    book.limits = Limits() if strict else None
     rows.sort(key=lambda r:(r["signal_at"],-r.get("score",0),r["strategy"]))
     for r in rows:
         if r["status"] != "PENDING":
@@ -116,7 +121,7 @@ def simulate(frame, raw, expiry, lot, day, capital, spread, extra, strict, event
     return rows
 
 
-def generate(folder, spread=10, sensitivity=False):
+def generate(folder, spread=10, sensitivity=False, *, day_runner=None):
     if spread not in (5,10,20) or (sensitivity and spread!=10):
         raise ValueError("Outside experiment budget")
     import pyarrow.parquet as pq
@@ -146,6 +151,9 @@ def generate(folder, spread=10, sensitivity=False):
             raw = data[data.timestamp.between(day,day+pd.Timedelta(hours=16))]
             if len(frame)!=125 or raw.empty:
                 missing.append(key)
+                continue
+            if day_runner:
+                days[key]=day_runner(frame,raw,expiry,lot,day)
                 continue
             events=[]
             for stamp,name,s in sorted(primary(frame)):

@@ -6,7 +6,7 @@ Each test reference is a passing related check in backend/tests/test_quant_advan
 
 |ID|Skill|Priority|Existing dependencies|Engineering|Delivered scope|Integration|Test status and evidence|Trading validation|Contribution|Data or dependency gap|Limitation and next action|
 |---|---|---|---|---|---|---|---|---|---|---|---|
-|F01|Quantitative strategies|P1|strategy_choice, weekly_filters|INTEGRATED|Weekly replay, channel and EMA study|INTEGRATED|TESTED · test_live_path_no_orders_or_duplicate passed|BLOCKED|Expanded vs foundation +2070.42 INR at 5 bps only|Recurrent triggers and matched option histories|First events only. Validate recurring entries separately.|
+|F01|Quantitative strategies|P1|strategy_choice, weekly_filters|INTEGRATED|Weekly replay, channel and EMA study|INTEGRATED|TESTED · test_live_path_no_orders_or_duplicate passed|BLOCKED|Expanded vs foundation +2070.42 INR at 5 bps only|Independent bid/ask histories|Recurring replay complete. Validate on untouched dates.|
 |F02|Risk management|P1|paper_desk, risk_replay|TESTED|Desktop screen and fill veto|INTEGRATED|TESTED · test_budget passed|BLOCKED|6 fills to 0 at 10 bps for 100k|Lot-aware stop risk and daily count on restart|Measure slippage breaches over 60 sessions.|
 |F03|Regime detection|P1|research_regime|TESTED|Trailing efficiency and volatility|INTEGRATED|TESTED · test_fixture_context passed|BLOCKED|Unmeasured separately|Test stability on independent regimes|Calibrate across separate market regimes.|
 |F04|Walk-forward and backtesting|P2|strategy_validation, weekly_v2|TESTED|Queued weekly replay and paired fold metrics|INTEGRATED|TESTED · test_purging passed|BLOCKED|Unmeasured separately|Overlapping event intervals and locked holdout|Reserve untouched dates before optimization.|
@@ -41,4 +41,4 @@ Each test reference is a passing related check in backend/tests/test_quant_advan
 
 0 audited. 1 desktop limits and screening implemented, feature provenance partial. 2 fixed-outcome splits tested, nested retraining pending. 3–8 research functions and fixture adapters only. 9 local batch registry, no automatic promotion. 10 stress and recovery subset. 11 research view, no editing or approval queue. 12 local regression and grouped ablations. 13 forward validation blocked. 14 documentation checkpoint only.
 
-Next engineering change belongs in quant_archive.py and quant_study.py. Cache completed-bar inputs with as-of timestamps and source hashes, replay recurrent triggers separately from first triggers and split channel and pullback into individual ablations. Preserve cooldowns, one-position checks, fees, unresolved exits and baseline. Require an untouched chronological sample before interpreting any improvement.
+[Recurring replay and isolated comparisons](RECURRING_NIFTY_REPLAY.md) completed offline. Next collect point-in-time option depth and validate the frozen pullback rule on untouched dates.

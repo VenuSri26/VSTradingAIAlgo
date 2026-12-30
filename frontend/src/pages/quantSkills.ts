@@ -4,10 +4,10 @@ export const skills = [
     "name": "Quantitative strategies",
     "reuse": "strategy_choice, weekly_filters",
     "phase": 1,
-    "requirements": "Recurrent triggers and matched option histories",
+    "requirements": "Independent bid/ask histories",
     "status": "INTEGRATED",
     "implementation": "Weekly replay, channel and EMA study",
-    "next": "First events only. Validate recurring entries separately."
+    "next": "Recurring replay complete. Validate on untouched dates."
   },
   {
     "id": "F02",
