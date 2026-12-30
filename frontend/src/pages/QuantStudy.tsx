@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {skills} from "./quantSkills";
 import "./Intelligence.css";
 import "./QuantStudy.css";
+import {Opportunities} from "./Opportunities";
 
 type Result = {triggers:number;trades:number;wins:number;net:number;cost:number;double_cost:number;
   drawdown:number;expectancy:number|null;profit_factor:number|null;sharpe:number|null;
@@ -102,6 +103,7 @@ export function QuantStudy(){
     return ()=>{ctl.abort();clearTimeout(timer);};
   },[]);
   return <main className="page-stack li qs">
+    <Opportunities/>
     <section className="page-card"><div className="li-line"><h2>Paper risk controls</h2><a href="/learning">Inspect journal ↗</a></div>
       {desk?.limits?<><p>{desk.version} · {desk.phase} · {desk.message} · {desk.orders?"ORDER FLAG ALERT":"Orders off"}</p>
         <p>{desk.risk_pct}% maximum premium · {desk.limits.planned_pct}% planned loss · {desk.limits.loss_pct}% daily loss · {desk.limits.count} fills/day · Minimum {desk.limits.min_rr}R</p>

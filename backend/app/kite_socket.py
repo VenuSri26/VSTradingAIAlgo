@@ -41,6 +41,7 @@ def decode(frame):
             exchange_timestamp=datetime.fromtimestamp(stamp, IST),
         )
         if size == 184:
+            row["average_traded_price"] = unpack_from(">I", packet, 12)[0] / divisor
             (row["volume_traded"],) = unpack_from(">I", packet, 16)
             (row["oi"],) = unpack_from(">I", packet, 48)
             depth = {"buy": [], "sell": []}

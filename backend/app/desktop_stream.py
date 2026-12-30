@@ -57,6 +57,7 @@ class Stream:
                 bid=(depth.get("buy") or [{}])[0]
                 ask=(depth.get("sell") or [{}])[0]
                 self.ticks[str(token)]=dict(self.contracts[token],stamp=stamp,last=t.get("last_price"),
+                    volume=t.get("volume_traded"),atp=t.get("average_traded_price"),
                     bid=bid.get("price"),ask=ask.get("price"),bid_qty=bid.get("quantity"),ask_qty=ask.get("quantity"))
                 self.last=monotonic()
 
@@ -151,6 +152,8 @@ class Runtime:
         except Exception as exc:
             self.shadow_error = type(exc).__name__
         self.stream=Stream(vault,self.c)
+        self.monitor=None
+        self.monitor_error=None
         self.info={}
         self.cache={}
         self.sender=NotificationDelivery(str(home/"paper-outbox.jsonl"),webhook_url=self.c["webhook"])
@@ -257,6 +260,16 @@ class Runtime:
                        instruments=len(self.stream.contracts),error=market.get("error"),
                        quotes={name:market["quotes"].get(str(token),{}).get("last")
                                for name,token in self.c["watchlist"].items()})
+
+        # Observation failures cannot veto, enter or close a paper trade.
+        try:
+            if self.monitor is None:
+                from app.opportunities import Monitor
+                self.monitor=Monitor(self.home/"opportunities.db")
+            self.monitor.process(now,market,self.desk)
+            self.monitor_error=None
+        except Exception as exc:
+            self.monitor_error=type(exc).__name__
 
     async def dispatch(self):
         while self.c["webhook"]:

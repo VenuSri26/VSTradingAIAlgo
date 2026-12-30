@@ -213,6 +213,7 @@ function PaperPositions({desk}:{desk:Desk}){
   const last=desk.closed[0];
   return <section className="paper-positions" aria-label="Simulated paper trades">
     <h3>Paper trades · Simulated</h3>
+    {import.meta.env.MODE==="desktop"&&<a href="/quant">Live opportunity monitor · spreads and missed setups</a>}
     <p>{!open.length && "No open positions. "}{desk.message}</p>
     {open.map(t=><PaperTrade key={t.id} trade={t}/>)}
     {pending.map(t=><article key={t.id}>

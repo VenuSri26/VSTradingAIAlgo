@@ -6,6 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const server = await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true, hmr:false}, appType:"custom"});
 try {
+  const {OpportunityView}=await server.ssrLoadModule("/src/pages/Opportunities.tsx");
+  const stamp="2026-12-28T09:36:00+05:30";
+  const monitor=renderToStaticMarkup(createElement(OpportunityView,{data:{day:stamp.slice(0,10),days:[],
+    health:{state:"TRACKING"},rows:[{strategy:"Pullback v2",name:"nifty_pullback",bar:stamp,at:stamp,spot:24000,
+    quote:{symbol:"TEST-CE",ask:68,bid:67,stamp,spread:1,pct:1.47},reason:"OPTION_FILTER",
+    rejections:{VWAP:3},moves:{1:{stamp,bid:70,change:2},5:null}}]}}));
+  for(const item of ["TEST-CE","VWAP × 3","1.47%","+2.00","Gap","Pending"])assert.ok(monitor.includes(item),item);
   const { StudyView } = await server.ssrLoadModule("/src/pages/QuantStudy.tsx");
   const example={triggers:3,trades:0,wins:0,net:0,cost:0,drawdown:0,double_cost:0,
     equity:[0,0],reasons:{LOT_BUDGET:3},outcomes:{SCREENED:3},periods:{},bootstrap_p05:0,
