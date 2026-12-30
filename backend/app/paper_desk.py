@@ -18,6 +18,7 @@ def encode(value):
 
 class PaperDesk:
     initial_version = "weekly-v1"
+    limits = None
 
     def __init__(self, db, folder, config):
         self.db, self.folder, self.c = db, Path(folder), config
@@ -28,6 +29,7 @@ class PaperDesk:
             CREATE TABLE IF NOT EXISTS desk_state(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS desk_signals(id TEXT PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS desk_alerts(id TEXT PRIMARY KEY, stamp TEXT, body TEXT, sent INTEGER, retry TEXT);
+            CREATE TABLE IF NOT EXISTS desk_screen_log(stamp TEXT PRIMARY KEY, body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS desk_evidence(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
             """)
             conn.execute("INSERT OR IGNORE INTO desk_state VALUES (1,?)",(encode(dict(
@@ -89,6 +91,13 @@ class PaperDesk:
         reserve = buy*qty+fees(buy,buy,qty)
         stop = _fill_price(r["stop"],r["tick"],buying=False)
         risk = round((buy-stop)*qty+fees(buy,stop,qty),2)
+        if self.limits:
+            from app.quant_guard import guard
+            sell = _fill_price(r["target"], r["tick"], buying=False)
+            rr = ((sell-buy)*qty-fees(buy,sell,qty))/risk if risk>0 else 0
+            issue = guard(self.limits,c["capital"],buy,risk,rr,self.rows.values(),now)
+            if issue:
+                return self.block(r, issue)
         positions = self.active("OPEN")
         loss = sum(x["net"] for x in self.closed() if x["closed"][:10]==self.day)
         capital = c["capital"]
@@ -188,8 +197,24 @@ class PaperDesk:
             self.state["reported"]=day
 
     def ranked(self, market):
-        return rank(market.get("frame"), market.get("quotes", {}), self.now, self.c,
-                    self.state["version"], self.state["score"])
+        frame = market.get("frame")
+        trace = {}
+        rows = rank(frame, market.get("quotes", {}), self.now, self.c,
+                    self.state["version"], self.state["score"], limits=self.limits, trace=trace)
+        if self.limits and frame is not None and len(frame):
+            from app.opening_range import BAR_DURATION
+            complete = frame.index[frame.index + BAR_DURATION <= self.now]
+            if len(complete):
+                stamp = (complete[-1]+BAR_DURATION).isoformat()
+                # First eligible evaluation per completed bar. Preserve later fills in desk_signals.
+                if self.state.get("screen_day") != self.day:
+                    self.state.update(screen_day=self.day, screens={})
+                if stamp not in self.state["screens"]:
+                    event = dict(at=self.now.isoformat(),version=self.state["version"],
+                                 reasons=trace,ranked=[r["id"] for r in rows])
+                    self.state["screens"][stamp] = event
+                    self.conn.execute("INSERT OR IGNORE INTO desk_screen_log VALUES (?,?)",(stamp,encode(event)))
+        return rows
 
     def cycle(self,market):
         now,c = self.now,self.c
@@ -366,6 +391,7 @@ class PaperDesk:
             else:
                 state["message"] = "No new qualified signal."
             return dict(**state, orders=False,capital=self.c["capital"],risk_pct=self.c["risk_pct"],
+                        limits=vars(self.limits) if self.limits else None,
                         active=active + sorted(pending,key=lambda x:-x["score"]),alerts=alerts,
                         webhook=bool(self.c["webhook"]),
                         queued=conn.execute("SELECT COUNT(*) FROM desk_alerts WHERE sent=0").fetchone()[0],

@@ -138,11 +138,16 @@ class Runtime:
         self.c=policy(**json.loads(path.read_text(encoding="utf-8-sig")))
         self.home,self.feed=home,feed
         feed.bounds=lambda day: session(self.c,day)
+        from app.quant_guard import Limits
+        limits=Limits(planned_pct=self.c["planned_loss_pct"],loss_pct=min(3,self.c["daily_loss_pct"]),
+                      count=self.c["max_daily_trades"],min_rr=max(2,self.c["min_rr"]))
         self.desk=PaperDesk(db,home/"journal",self.c)
+        self.desk.limits=limits
         self.shadow = None
         self.shadow_error = None
         try:
             self.shadow = ShadowDesk(home, self.c)
+            self.shadow.limits=limits
         except Exception as exc:
             self.shadow_error = type(exc).__name__
         self.stream=Stream(vault,self.c)
