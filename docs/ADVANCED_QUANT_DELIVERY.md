@@ -8,7 +8,7 @@
 - [Strategy and grouped ablations](PERFORMANCE_COMPARISON.md), [forecast limitations](ML_MODEL_GUIDE.md), [execution](EXECUTION_INTELLIGENCE_GUIDE.md) and [tests](TEST_REPORT.md). No separate causal evidence for the remaining skills.
 - [User guide](USER_GUIDE.md), [local deployment](DEPLOYMENT_GUIDE.md), [risk](RISK_MANAGEMENT.md), [forward validation](PAPER_TRADING_GUIDE.md) and [blockers](KNOWN_LIMITATIONS.md).
 - 58 private Parquet files, 201823550 bytes. Four archive runs took 177.75 seconds combined, excluding report aggregation. Local registry measured 188821504 bytes including prior runs. Peak memory and CPU not measured. No paid infrastructure provisioned.
-- Desktop is available for constrained simulation after session recovery. Advanced paper readiness withheld. Live readiness denied. Require independent approval after historical and forward validation.
+- Desktop recovered at midday and is available for constrained simulation. Advanced paper readiness withheld. Live readiness denied. Require independent approval after historical and forward validation.
 
 ## Local revisions
 
