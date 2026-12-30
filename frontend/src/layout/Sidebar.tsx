@@ -12,6 +12,7 @@ const items: Array<{ id: AppPage; label: string; icon: string }> = [
   { id: "command", label: "AI Command", icon: "★" },
   { id: "flow", label: "Institutional Flow", icon: "⇅" },
   { id: "strategy", label: "Strategy Lab", icon: "⌁" },
+  ...(import.meta.env.MODE === "desktop" ? [{ id: "quant" as const, label: "Quant Research", icon: "Σ" }] : []),
   { id: "learning", label: import.meta.env.MODE === "desktop" ? "Learning & Intelligence" : "AI Learning", icon: "↻" },
   { id: "certification", label: "Certification", icon: "✓" },
   { id: "resilience", label: "Resilience", icon: "↯" },

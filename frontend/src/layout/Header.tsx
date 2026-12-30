@@ -4,6 +4,7 @@ import { api } from "../services/api";
 import type { VersionInfo } from "../types/operations";
 
 const titles: Record<AppPage, { title: string; subtitle: string }> = {
+  quant: { title: "Quant Research", subtitle: "Risk, strategy experiments and evidence" },
   overview: { title: "Market Overview", subtitle: "Multi-agent Nifty50 decision support" },
   "auto-paper": { title: "Autonomous Paper", subtitle: "V7.9 full-pipeline decisions, costs and journal" },
   trading: { title: "Trading Workspace", subtitle: "Trade setups, execution and monitoring" },

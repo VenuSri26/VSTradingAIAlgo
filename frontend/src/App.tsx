@@ -13,6 +13,7 @@ import { StrategyLabPage } from "./pages/StrategyLabPage";
 import { ProductionPage } from "./pages/ProductionPage";
 import { InstitutionalFlowPage } from "./pages/InstitutionalFlowPage";
 import { AICommandCenterPage } from "./pages/AICommandCenterPage";
+import { QuantStudy } from "./pages/QuantStudy";
 import { IntelligencePage } from "./pages/Intelligence";
 import { LearningPage } from "./pages/LearningPage";
 import { ProductionCandidatePage } from "./pages/ProductionCandidatePage";
@@ -25,7 +26,7 @@ export default function App() {
   const validPages = useMemo(() => new Set<AppPage>([
     "overview", "auto-paper", "trading", "portfolio", "risk", "analytics",
     "replay", "agents", "command", "flow", "strategy", "operations",
-    "production", "learning", "certification", "resilience", "scenarios",
+    "production", "quant", "learning", "certification", "resilience", "scenarios",
     "live-intelligence", "settings",
   ]), []);
   const pageFromPath = () => {
@@ -68,6 +69,8 @@ export default function App() {
         return <InstitutionalFlowPage />;
       case "strategy":
         return <StrategyLabPage />;
+      case "quant":
+        return import.meta.env.MODE === "desktop" ? <QuantStudy /> : <LearningPage />;
       case "learning":
         return import.meta.env.MODE === "desktop" ? <><IntelligencePage /><details className="page-card"><summary>Agent calibration and research tools</summary><LearningPage /></details></> : <LearningPage />;
       case "certification":

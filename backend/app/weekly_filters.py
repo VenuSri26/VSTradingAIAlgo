@@ -9,7 +9,7 @@ NEW = ("nifty_channel", "nifty_pullback", "nifty_band_reentry")
 POLICY = dict(max_cost_pct=3, prior_bars=3, minimum_volume_multiple=20)
 
 
-def new_signals(frame):
+def new_signals(frame, *, recurring=False):
     close = frame.close
     fast = close.ewm(span=8, adjust=False, min_periods=8).mean()
     slow = close.ewm(span=21, adjust=False, min_periods=21).mean()
@@ -25,14 +25,17 @@ def new_signals(frame):
         ((close.shift() < lower.shift()) & inside, (close.shift() > upper.shift()) & inside),
     )
     for name, (up, down) in zip(NEW, rules):
+        if recurring:
+            up = up & ~up.shift(fill_value=False)
+            down = down & ~down.shift(fill_value=False)
         hits = frame.index[up | down]
         if not len(hits):
             yield name, None
             continue
-        stamp = hits[0]
-        yield name, dict(side="LONG" if up.at[stamp] else "SHORT",
-                         reference_price=float(close.at[stamp]),
-                         confirmed_at=(stamp + BAR_DURATION).tz_convert(IST).isoformat())
+        for stamp in (hits if recurring else hits[:1]):
+            yield name, dict(side="LONG" if up.at[stamp] else "SHORT",
+                             reference_price=float(close.at[stamp]),
+                             confirmed_at=(stamp + BAR_DURATION).tz_convert(IST).isoformat())
 
 
 def screen(option, entry, raw, tick, qty):

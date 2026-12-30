@@ -206,6 +206,31 @@ async def serve(sock):
                     learning[name] = {"error": type(exc).__name__}
             await asyncio.sleep(30)
 
+    @app.get("/_desktop/opportunities", include_in_schema=False)
+    def observations(day: str = ""):
+        from app.market_time import IST
+        headers={"Cache-Control":"no-store"}
+        if paper.monitor is None:
+            return JSONResponse({"state":"STARTING"}, status_code=503, headers=headers)
+        report=paper.monitor.report(datetime.now(IST),day)
+        if paper.monitor_error:
+            report["health"]=dict(state="ERROR")
+        with paper.desk.lock:
+            for row in report["rows"]:
+                if row["strategy"]=="weekly-v1":
+                    trade=paper.desk.rows.get(row["bar"]+"-"+row["name"])
+                    if trade:
+                        row["paper"]=dict(status=trade["status"],symbol=trade.get("symbol"),
+                                          block=trade.get("block"))
+        return JSONResponse(report,headers=headers)
+
+    @app.get("/_desktop/quant", include_in_schema=False)
+    def quant_report():
+        report = ROOT / "backend" / "data" / "weekly-hf" / "quant-report.json"
+        if not report.is_file() or report.is_symlink():
+            return JSONResponse({"detail": "No offline study available"}, status_code=404)
+        return FileResponse(report, media_type="application/json", headers={"Cache-Control":"no-store"})
+
     @app.get("/_desktop/learning", include_in_schema=False)
     def learning_history():
         books = {}

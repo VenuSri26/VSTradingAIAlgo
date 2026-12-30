@@ -41,11 +41,13 @@ def signals(frame):
     yield "nifty_premium_breakout", opening_range_signal(frame)[1]["signal"]
 
 
-def plan(raw, tick, lot, capital, risk_pct, *, weekly=False, max_lots=None, debit_cap=False):
+def plan(raw, tick, lot, capital, risk_pct, *, weekly=False, max_lots=None, debit_cap=False, stop_fraction=.20):
     if not (isfinite(capital) and 0 < capital <= 1e9 and 1 <= risk_pct <= (5 if weekly else 2)):
         raise ValueError("Invalid research capital or risk")
     buy = _fill_price(raw, tick, buying=True)
-    stop = round(buy * 0.8, 8)
+    if not .05 <= stop_fraction <= .20:
+        raise ValueError("Invalid research stop")
+    stop = round(buy * (1-stop_fraction), 8)
     try:
         stopped = _fill_price(stop, tick, buying=False)
     except DataUnavailable:

@@ -1,0 +1,5 @@
+# Local installation and rollback
+
+Use the existing Windows desktop checkout and its Python 3.11 environment with backend/requirements.lock. Follow the repository desktop setup for a clean machine. Build the dashboard using npm ci and npm run build in frontend, then set VITE_API_BASE_URL to http://127.0.0.1:8014 in that build shell and run node node_modules/vite/bin/vite.js build --mode desktop --outDir ../.desktop/ui. Research additionally requires local Parquet inputs and PyArrow. See [reproduction](BACKTESTING_GUIDE.md).
+
+Pause, reconcile both ledgers, back up the local data directory and stop the desktop with .desktop/venv/Scripts/python.exe -I scripts/local_desktop.py --stop before changing builds. Launch with the same command without --stop. Verify /healthz, /_desktop/paper and /_desktop/quant on loopback port 8014. Never expose the private report remotely. For rollback use the prior reviewed checkout at 1407be5 with its rebuilt assets. Retain SQLite and exports. Keep paper paused because the prior build lacks the new ceilings. No cloud deployment.
