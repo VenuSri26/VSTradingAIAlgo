@@ -273,3 +273,7 @@ All notable VSTradingAI changes are recorded here. The project follows semantic 
 - Added provider-native instrument identity to MarketDataEnvelope V2.
 - Added multi-session shadow-consensus certification with explicit promotion blockers.
 - Preserved shadow-only defaults, disabled live orders, and made no AWS deployment changes.
+
+## 2026-12-30 · Local quant research preview
+
+Added desktop paper ceilings and screening history, offline Nifty spread and stop experiments, a separate research registry and a read-only Quant Research page. No advanced strategy promotion. See [evidence and blockers](docs/ADVANCED_QUANT_DELIVERY.md).

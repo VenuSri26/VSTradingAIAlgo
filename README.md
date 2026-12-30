@@ -378,3 +378,7 @@ No workspace can place a live Zerodha order.
 V5.9 adds periodic active-expiry subscription refresh, expiry rollover detection,
 market-session-aware heartbeat behavior, and persistent token/runtime notifications.
 Live broker order placement remains disabled.
+
+## Advanced quant research
+
+Open [the local dashboard](http://127.0.0.1:8014/quant) after desktop startup. Review [the delivery checkpoint](docs/ADVANCED_QUANT_DELIVERY.md), [skill tracker](docs/ADVANCED_QUANT_IMPLEMENTATION_TRACKER.md), [offline reproduction](docs/BACKTESTING_GUIDE.md) and [architecture](ARCHITECTURE.md). Historical results are experimental. Keep live orders disabled.

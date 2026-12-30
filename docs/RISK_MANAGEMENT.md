@@ -1,0 +1,3 @@
+# Desktop paper ceilings
+
+Runtime attaches Limits separately to primary and shadow. Keep the 5% full premium plus cost ceiling. Planned stop loss including modeled costs is capped at 1% of capital. The daily 3% check reserves the next loss against cumulative realized losses without offsetting gains. Maximum three filled entries per day, one position per ledger and minimum 2R. planned_loss_pct and max_daily_trades may tighten limits. Guard checks again at simulated fill. Legacy standalone baseline comparisons retain old rules. Stops can gap and losses may exceed the planned amount. Pause on stale inputs or unresolved positions and reconcile before resuming.

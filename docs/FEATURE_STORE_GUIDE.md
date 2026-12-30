@@ -1,0 +1,3 @@
+# Feature storage
+
+The private backend/data/weekly-hf/quant-research.db holds trials and observations. Compare trial IDs from the dashboard with SQLite trials.id. Open read-only. Each observation links scenario, signal time and ID to feature JSON and separate evaluation JSON. Use the input whitelist in quant_study.run. Never train on the evaluation, research verdict or future close. Trials hash the code, source manifest and outcomes. This store lacks full upstream revision tracking and point-in-time market snapshots. The desktop ledger records first healthy screens in desk_screen_log independently.
