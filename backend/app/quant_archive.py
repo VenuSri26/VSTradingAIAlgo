@@ -121,7 +121,7 @@ def execute(frame,raw,expiry,lot,day,capital,spread,strict,cfg,rows):
     return rows
 
 
-def generate(folder, spread=10, sensitivity=False, *, day_runner=None):
+def generate(folder, spread=10, sensitivity=False, *, day_runner=None, calendar=None):
     if spread not in (5,10,20) or (sensitivity and spread!=10):
         raise ValueError("Outside experiment budget")
     import pyarrow.parquet as pq
@@ -131,7 +131,7 @@ def generate(folder, spread=10, sensitivity=False, *, day_runner=None):
         hashes[name] = sha256(path.read_bytes()).hexdigest()
         data = pq.read_table(path).to_pandas()
         return data[data.timestamp.between(start,end)].drop_duplicates()
-    calendar = list(windows())
+    calendar = list(windows()) if calendar is None else calendar
     spot = candles(load("NIFTY", calendar[0][2][0],calendar[-1][2][-1]+pd.Timedelta(hours=16)))
     for expiry,lot,dates in calendar:
         data = load(expiry,dates[0],dates[-1]+pd.Timedelta(hours=16))

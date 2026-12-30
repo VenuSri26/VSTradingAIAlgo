@@ -76,13 +76,13 @@ def replay(frame,raw,expiry,lot,day):
             for (spread,cap),rows in studies.items()}
 
 
-def summarize(days):
+def summarize(days, variants=VARIANTS):
     cases = {}
     for key in next(iter(days.values())):
         excluded = [d for d,v in days.items() if any(r["status"]=="UNRESOLVED"
                     for group in v[key].values() for r in group)]
         results = {}
-        for label in VARIANTS:
+        for label in variants:
             groups = [days[d][key][label] for d in sorted(days) if d not in excluded]
             rows = [r for g in groups for r in g]
             fills = [r for r in rows if r["status"]=="CLOSED"]
