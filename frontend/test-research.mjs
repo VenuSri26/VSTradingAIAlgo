@@ -6,6 +6,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const server = await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true, hmr:false}, appType:"custom"});
 try {
+  const { StudyView } = await server.ssrLoadModule("/src/pages/QuantStudy.tsx");
+  const example={triggers:3,trades:0,wins:0,net:0,cost:0,drawdown:0,double_cost:0,
+    equity:[0,0],reasons:{LOT_BUDGET:3},outcomes:{SCREENED:3},periods:{},bootstrap_p05:0,
+    stress:[],model_reasons:{NO_CONTRACT:3},forward:[],purged:[],cpcv:[],adaptive:[]};
+  const study={cases:[{capital:100000,spread:10,dates:["2025-01-01","2025-01-02"],
+    limits:[],results:{expanded:example}}],seconds:1};
+  const view=renderToStaticMarkup(createElement(StudyView,{study}));
+  assert.ok(view.includes("LOT BUDGET") && view.includes("NO_TRADE") && view.includes("No promotion"));
   const {performance:stats, Intelligence, reconcile} = await server.ssrLoadModule("/src/pages/Intelligence.tsx");
   const fill = {status:"CLOSED",buy:10,sell:8,quantity:20,net:-42,costs:2,initial_risk:40,
     id:"example",closed:"2026-11-02",strategy:"trend",prior_ids:"",lesson:"Check the spread."};

@@ -91,14 +91,14 @@ export function Intelligence({data}:{data:HistoryData}){
   const stale=book && Date.now()-Date.parse(book.checked)>90000;
   return <div className="page-stack li">
     <section className="li-line page-card">
-      <div className="li-tabs">{(["active","shadow"] as const).map(k=>
+      <a href="/quant">Quant Research ↗</a><div className="li-tabs">{(["active","shadow"] as const).map(k=>
         <button key={k} aria-pressed={mode===k} onClick={()=>{setMode(k);jump("");}}>
           {k==="active"?data.version+" · Active":"weekly-v2 · Shadow"}</button>)}</div>
       <label>Session <select value={date} onChange={e=>jump(e.target.value)}><option value="">All dates</option>
         {sessions.map(s=><option key={s.day}>{s.day}</option>)}</select></label>
       <label>Strategy <select value={strategy} onChange={e=>{setStrategy(e.target.value);setPicked("");}}>
         <option value="">All strategies</option>{Array.from(new Set(all.map(r=>r.t.strategy))).map(k=><option key={k}>{k}</option>)}</select></label>
-      <small>Paper only · {data.risk_pct}% risk limit<br/>Updated {stamp(book?.checked)} IST</small>
+      <small>Paper only · {data.risk_pct}% debit cap<br/>Updated {stamp(book?.checked)} IST</small>
     </section>
     {stale&&<p role="alert">Learning data is delayed. Check Auto Paper before relying on the latest records.</p>}
     {!book||!sessions.length?<div className="page-card">Waiting for {mode} learning history. Check Auto Paper for service status.</div>:<>

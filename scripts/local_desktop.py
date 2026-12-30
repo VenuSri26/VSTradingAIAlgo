@@ -206,6 +206,13 @@ async def serve(sock):
                     learning[name] = {"error": type(exc).__name__}
             await asyncio.sleep(30)
 
+    @app.get("/_desktop/quant", include_in_schema=False)
+    def quant_report():
+        report = ROOT / "backend" / "data" / "weekly-hf" / "quant-report.json"
+        if not report.is_file() or report.is_symlink():
+            return JSONResponse({"detail": "No offline study available"}, status_code=404)
+        return FileResponse(report, media_type="application/json", headers={"Cache-Control":"no-store"})
+
     @app.get("/_desktop/learning", include_in_schema=False)
     def learning_history():
         books = {}

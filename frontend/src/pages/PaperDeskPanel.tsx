@@ -58,6 +58,7 @@ function DailyReview({desk}:{desk:Desk}){
 type Desk = {
   connection?:{connected:boolean;fresh:boolean;reason?:string};
   learning?:Partial<Record<"active"|"shadow",Review>>;
+  limits?:{planned_pct:number;count:number;min_rr:number;loss_pct:number};
   comparison?:Comparison;
   webhook:boolean; queued:number; paused:boolean; version:string; score:number; capital:number; risk_pct:number; phase:string; message:string;
   stream:{connected?:boolean; healthy?:boolean; checked?:string; instruments?:number; error?:string; quotes?:Record<string,number|null>};
@@ -175,7 +176,7 @@ function ComparePaper({desk}:{desk:Desk}){
       <span className={healthy && !desk.paused?"positive":""}>{status}</span>
     </div>
     <p>{c.started ? "Signals since "+when(c.started)+" IST" : "Waiting for the first shared observation"}
-      {" · "}{amount(desk.capital)} each · {desk.risk_pct}% risk limit · Same Zerodha feed</p>
+      {" · "}{amount(desk.capital)} each · {desk.risk_pct}% debit cap · Same Zerodha feed</p>
     <div className="table-scroll"><table className="data-table">
       <thead><tr>{["Strategy","Signals","Vetoes","Fills","Open","Exits","Realized net","Est. open P&L"].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{accounts.map(a=><tr key={a.key}>
@@ -261,6 +262,7 @@ export default function PaperDeskPanel(){
     {Object.entries(stream.quotes??{}).map(([k,v])=><span key={k}>{k} {v??"—"}　</span>)}
     <PaperPositions desk={desk}/>
     <a href="/learning">Explore historical trades in Learning &amp; Intelligence →</a>
+    {desk.limits&&<p>{desk.limits.planned_pct}% planned loss cap · {desk.limits.loss_pct}% daily cap · {desk.limits.count} entries per day · {desk.limits.min_rr}R minimum · <a href="/quant">Inspect screens</a></p>}
     <DailyReview desk={desk}/>
     <h3>Local alerts</h3>
     <p>{desk.webhook ? "Webhook enabled · "+desk.queued+" awaiting delivery" : "Local only · Webhook not configured"}</p>
